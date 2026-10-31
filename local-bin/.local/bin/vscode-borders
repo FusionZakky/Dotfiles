@@ -1,0 +1,55 @@
+#!/usr/bin/env python3
+import json, os, shutil, sys
+
+SETTINGS = os.path.expanduser("~/.config/Code/User/settings.json")
+DEFAULT = "00458C"
+KEYS = [
+    "focusBorder", "contrastBorder", "contrastActiveBorder",
+    "editorGroup.border", "editorGroupHeader.tabsBorder", "panel.border",
+    "sideBar.border", "sideBarSectionHeader.border", "activityBar.border",
+    "statusBar.border", "titleBar.border", "tab.border", "tab.activeBorder",
+    "tab.unfocusedActiveBorder", "input.border", "dropdown.border",
+    "peekView.border", "editorWidget.border", "editorSuggestWidget.border",
+    "editorHoverWidget.border", "menu.border", "panelTitle.activeBorder",
+    "window.activeBorder", "window.inactiveBorder",
+]
+
+def load():
+    try:
+        return json.load(open(SETTINGS))
+    except Exception as e:
+        sys.exit(f"could not read {SETTINGS} as plain JSON ({e}); not changing anything")
+
+def save(d):
+    bak = SETTINGS + ".bak-borders"
+    if not os.path.exists(bak):
+        shutil.copy(SETTINGS, bak)
+    json.dump(d, open(SETTINGS, "w"), indent=2)
+
+cmd = sys.argv[1] if len(sys.argv) > 1 else "status"
+d = load()
+cc = d.setdefault("workbench.colorCustomizations", {})
+
+if cmd == "on":
+    hexv = (sys.argv[2] if len(sys.argv) > 2 else DEFAULT).lstrip("#")
+    if len(hexv) not in (6, 8) or any(c not in "0123456789abcdefABCDEF" for c in hexv):
+        sys.exit("give a colour like 00458C (6 or 8 hex digits)")
+    for k in KEYS:
+        cc[k] = "#" + hexv
+    save(d)
+    print(f"borders on: #{hexv} ({len(KEYS)} keys)")
+elif cmd == "off":
+    n = 0
+    for k in KEYS:
+        if k in cc:
+            del cc[k]
+            n += 1
+    if not cc:
+        d.pop("workbench.colorCustomizations", None)
+    save(d)
+    print(f"borders off: removed {n} keys")
+elif cmd == "status":
+    on = [k for k in KEYS if k in cc]
+    print(f"{len(on)} of {len(KEYS)} border keys set" + (f", colour {cc[on[0]]}" if on else ""))
+else:
+    sys.exit("usage: vscode-borders on [HEX] | off | status")

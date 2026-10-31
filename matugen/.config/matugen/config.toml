@@ -68,3 +68,8 @@ output_path = '/home/zakkaria/Obsidian Files/Obsidian Files ReMaster/.obsidian/s
 [templates.apps_wal_plain]
 input_path = '~/.config/matugen/templates/apps/wal-colors.txt'
 output_path = '~/.cache/wal/colors'
+
+[templates.apps_vscode_tint]
+input_path = '~/.config/matugen/templates/apps/vscode-tint.json'
+output_path = '~/.cache/vscode-tint/colors.json'
+post_hook = '"$HOME/.local/bin/vscode-tint" apply'

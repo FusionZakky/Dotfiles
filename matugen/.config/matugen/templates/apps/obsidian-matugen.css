@@ -6,28 +6,31 @@ body,
 .theme-dark,
 .theme-light {
 
-  /* ===== TEXT (on) ===== */
-  --text-normal: {{colors.on_surface.default.hex}};
-  --text-muted: {{colors.on_surface_variant.default.hex}};
-  --text-faint: {{colors.outline.default.hex}};
-  --text-accent: {{colors.primary.default.hex}};
-  --text-accent-hover: {{colors.tertiary.default.hex}};
-  --text-on-accent: {{colors.on_primary.default.hex}};
-  --text-selection: {{colors.primary.default.hex}}44;
-  --text-highlight-bg: {{colors.tertiary.default.hex}}44;
+  /* ===== TEXT (off) ===== */
+  /* --text-normal: {{colors.on_surface.default.hex}}; */
+  /* --text-muted: {{colors.on_surface_variant.default.hex}}; */
+  /* --text-faint: {{colors.outline.default.hex}}; */
+  /* --text-accent: {{colors.primary.default.hex}}; */
+  /* --text-accent-hover: {{colors.tertiary.default.hex}}; */
+  /* --text-on-accent: {{colors.on_primary.default.hex}}; */
+  /* --text-selection: {{colors.primary.default.hex}}44; */
+  /* --text-highlight-bg: {{colors.tertiary.default.hex}}44; */
 
-  /* ===== HEADINGS (on) ===== */
-  --h1-color: {{colors.primary.default.hex}};
-  --h2-color: {{colors.primary.default.hex}};
-  --h3-color: {{colors.secondary.default.hex}};
-  --h4-color: {{colors.secondary.default.hex}};
-  --h5-color: {{colors.tertiary.default.hex}};
-  --h6-color: {{colors.tertiary.default.hex}};
+  /* ===== HEADINGS (off) ===== */
+  /* --h1-color: {{colors.primary.default.hex}} !important; */
+  /* --h2-color: {{colors.primary.default.hex}} !important; */
+  /* --h3-color: {{colors.secondary.default.hex}} !important; */
+  /* --h4-color: {{colors.secondary.default.hex}} !important; */
+  /* --h5-color: {{colors.tertiary.default.hex}} !important; */
+  /* --h6-color: {{colors.tertiary.default.hex}} !important; */
 
-  /* ===== LINKS (on) ===== */
-  --link-color: {{colors.primary.default.hex}};
-  --link-color-hover: {{colors.tertiary.default.hex}};
-  --link-unresolved-color: {{colors.error.default.hex}};
+  /* ===== NOTE TITLE (on) ===== */
+  --inline-title-color: {{colors.primary.default.hex}} !important;
+
+  /* ===== LINKS (off) ===== */
+  /* --link-color: {{colors.primary.default.hex}}; */
+  /* --link-color-hover: {{colors.tertiary.default.hex}}; */
+  /* --link-unresolved-color: {{colors.error.default.hex}}; */
 
   /* ===== BUTTONS / INTERACTIVE (on) ===== */
   --interactive-normal: {{colors.surface_container_high.default.hex}};
@@ -35,9 +38,9 @@ body,
   --interactive-accent: {{colors.primary.default.hex}};
   --interactive-accent-hover: {{colors.primary_container.default.hex}};
 
-  /* ===== TAGS AND CODE TEXT (on) ===== */
-  --tag-color: {{colors.on_secondary_container.default.hex}};
-  --code-normal: {{colors.on_surface_variant.default.hex}};
+  /* ===== TAGS AND CODE TEXT (off) ===== */
+  /* --tag-color: {{colors.on_secondary_container.default.hex}}; */
+  /* --code-normal: {{colors.on_surface_variant.default.hex}}; */
 
   /* ===== SCROLLBARS (on) ===== */
   --scrollbar-thumb-bg: {{colors.outline.default.hex}}44;
@@ -70,4 +73,9 @@ body,
   /* ===== TAG AND CODE BACKGROUNDS (off) ===== */
   /* --tag-background: {{colors.secondary_container.default.hex}}; */
   /* --code-background: {{colors.surface_container.default.hex}}; */
+}
+
+/* NOTE TITLE direct rule: sets the colour on the element itself */
+.inline-title {
+  color: {{colors.primary.default.hex}} !important;
 }

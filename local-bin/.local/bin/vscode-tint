@@ -1,0 +1,184 @@
+#!/usr/bin/env python3
+# vscode-tint on | off | apply | status | amount [0-1]
+import colorsys, json, os, shutil, sys
+SETTINGS = os.path.expanduser("~/.config/Code/User/settings.json")
+CACHE = os.path.expanduser("~/.cache/vscode-tint/colors.json")
+STATE = os.path.expanduser("~/.local/state/vscode-tint")
+MODE = STATE + "/on"
+AMOUNT = STATE + "/amount"
+LIFT = STATE + "/lift"
+DEFAULT_LIFT = 1.0
+DEFAULT_AMOUNT = 0.35
+KEEP = {"tab.activeBorder", "panelTitle.activeBorder"}  # accent lines keep the exact wallpaper colour
+
+def load():
+    try:
+        return json.load(open(SETTINGS))
+    except Exception as e:
+        sys.exit(f"could not read {SETTINGS} as plain JSON ({e}); not changing anything")
+
+def save(d):
+    bak = SETTINGS + ".bak-tint"
+    if not os.path.exists(bak):
+        shutil.copy(SETTINGS, bak)
+    json.dump(d, open(SETTINGS, "w"), indent=2)
+
+def raw():
+    try:
+        return json.load(open(CACHE))
+    except Exception:
+        return None
+
+def get_amount():
+    try:
+        return min(1.0, max(0.0, float(open(AMOUNT).read())))
+    except Exception:
+        return DEFAULT_AMOUNT
+
+def get_lift():
+    try:
+        return min(4.0, max(0.2, float(open(LIFT).read())))
+    except Exception:
+        return DEFAULT_LIFT
+
+def rgb(h):
+    h = h.lstrip("#")[:6]
+    return [int(h[i:i + 2], 16) / 255 for i in (0, 2, 4)]
+
+def tint(value, primary, s, lift=1.0):
+    hue = colorsys.rgb_to_hls(*rgb(primary))[0]
+    _, light, _ = colorsys.rgb_to_hls(*rgb(value))
+    light = min(0.6, light * lift)
+    r, g, b = colorsys.hls_to_rgb(hue, light, s)
+    return "#%02x%02x%02x" % (round(r * 255), round(g * 255), round(b * 255))
+
+def colours():
+    c = raw()
+    if not c:
+        return None
+    p = c.get("_primary")
+    s = get_amount()
+    out = {}
+    for k, v in c.items():
+        if k.startswith("_"):
+            continue
+        low = k.lower()
+        if p and k not in KEEP and (low.endswith("background") or low.endswith("border")):
+            v = tint(v, p, s, get_lift() if low.endswith("background") else 1.0)
+        out[k] = v
+    return out
+
+def vaults():
+    out = []
+    try:
+        data = json.load(open(os.path.expanduser("~/.config/obsidian/obsidian.json")))
+        for v in data.get("vaults", {}).values():
+            path = v.get("path", "")
+            if path and os.path.isdir(os.path.join(path, ".obsidian")):
+                out.append(path)
+    except Exception:
+        pass
+    return out
+
+def obsidian_css(c):
+    p = c.get("_primary")
+    if not p:
+        return None
+    s, lift = get_amount(), get_lift()
+    bg = lambda k: tint(c[k], p, s, lift)
+    br = lambda k: tint(c[k], p, s, 1.0)
+    pairs = [
+        ("--background-primary", bg("editor.background")),
+        ("--background-primary-alt", bg("sideBar.background")),
+        ("--background-secondary", bg("sideBar.background")),
+        ("--background-secondary-alt", bg("tab.activeBackground")),
+        ("--background-modifier-border", br("panel.border")),
+        ("--background-modifier-border-hover", br("focusBorder")),
+        ("--background-modifier-border-focus", c["tab.activeBorder"]),
+        ("--background-modifier-hover", bg("tab.activeBackground")),
+        ("--background-modifier-active-hover", bg("tab.activeBackground")),
+        ("--background-modifier-form-field", bg("input.background")),
+        ("--code-background", bg("tab.activeBackground")),
+        ("--tag-background", bg("tab.activeBackground")),
+        ("--blockquote-border-color", c["tab.activeBorder"]),
+        ("--titlebar-background", bg("titleBar.inactiveBackground")),
+        ("--titlebar-background-focused", bg("titleBar.activeBackground")),
+    ]
+    body = "\n".join(f"  {k}: {v} !important;" for k, v in pairs)
+    return ("/* Written by vscode-tint (wallpaper tint, shared with VS Code). Do not edit: it is overwritten on every wallpaper change.\n"
+            "   Change strength with: vscode-tint amount 0.35   lightness with: vscode-tint lift 1.75   off: vscode-tint off */\n"
+            "body,\n.theme-dark,\n.theme-light {\n" + body + "\n}\n")
+
+def write_obsidian():
+    c = raw()
+    css = obsidian_css(c) if c else None
+    if not css:
+        return
+    for v in vaults():
+        d = os.path.join(v, ".obsidian", "snippets")
+        os.makedirs(d, exist_ok=True)
+        open(os.path.join(d, "matugen-tint.css"), "w").write(css)
+
+def remove_obsidian():
+    for v in vaults():
+        f = os.path.join(v, ".obsidian", "snippets", "matugen-tint.css")
+        if os.path.exists(f):
+            os.remove(f)
+
+def apply():
+    if not os.path.exists(MODE):
+        return
+    c = colours()
+    if not c:
+        sys.exit("no colours yet: change the wallpaper once (or run switchwall.sh --noswitch)")
+    write_obsidian()
+    d = load()
+    d.setdefault("workbench.colorCustomizations", {}).update(c)
+    save(d)
+
+cmd = sys.argv[1] if len(sys.argv) > 1 else "status"
+if cmd == "on":
+    os.makedirs(STATE, exist_ok=True)
+    open(MODE, "w").close()
+    apply()
+    print("tint on: VS Code follows the wallpaper")
+elif cmd == "off":
+    if os.path.exists(MODE):
+        os.remove(MODE)
+    remove_obsidian()
+    c = colours() or {}
+    d = load()
+    cc = d.get("workbench.colorCustomizations", {})
+    n = sum(1 for k in c if cc.pop(k, None) is not None)
+    if not cc:
+        d.pop("workbench.colorCustomizations", None)
+    save(d)
+    print(f"tint off: removed {n} keys")
+elif cmd == "amount":
+    if len(sys.argv) > 2:
+        try:
+            v = float(sys.argv[2])
+        except ValueError:
+            sys.exit("give a number between 0 and 1, e.g. 0.35")
+        os.makedirs(STATE, exist_ok=True)
+        open(AMOUNT, "w").write(str(min(1.0, max(0.0, v))))
+        apply()
+    print(f"tint strength: {get_amount()}")
+elif cmd == "lift":
+    if len(sys.argv) > 2:
+        try:
+            v = float(sys.argv[2])
+        except ValueError:
+            sys.exit("give a number such as 1.75")
+        os.makedirs(STATE, exist_ok=True)
+        open(LIFT, "w").write(str(min(4.0, max(0.2, v))))
+        apply()
+    print(f"tint lift: {get_lift()}")
+elif cmd == "apply":
+    apply()
+elif cmd == "status":
+    c = colours() or {}
+    cc = load().get("workbench.colorCustomizations", {})
+    print(("on" if os.path.exists(MODE) else "off") + f", strength {get_amount()}: {sum(1 for k in c if k in cc)} of {len(c)} keys set")
+else:
+    sys.exit("usage: vscode-tint on | off | apply | status | amount [0-1] | lift [number]")
