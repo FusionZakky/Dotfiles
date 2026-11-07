@@ -1,0 +1,4 @@
+#!/bin/sh
+# Drops skwd's built-in "Wallpaper Changed" notification; every other notification passes through.
+case "$*" in *"Wallpaper Changed"*) exit 0 ;; esac
+exec /usr/bin/notify-send "$@"

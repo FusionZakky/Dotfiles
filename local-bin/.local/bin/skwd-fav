@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# Toggle favourite on the wallpaper selected in skwd (if the picker is open), else on the current wallpaper.
+key=$(skwd-helm ui state 2>/dev/null | jq -r '.selection // empty' 2>/dev/null)
+if [ -z "$key" ]; then
+  cur=$(skwd-helm current --json 2>/dev/null | jq -r '.outputs[0].path // empty')
+  [ -n "$cur" ] || exit 1
+  key="static:$(basename "$cur")"
+fi
+fav=$(skwd-helm list --json 2>/dev/null | jq --arg k "$key" '[.wallpapers[] | select(.key == $k)][0].favourite // 0')
+name="${key#*:}"
+if [ "$fav" = "1" ]; then
+  skwd-helm favourite "$key" --off >/dev/null 2>&1
+  notify-send -t 1500 -h string:x-canonical-private-synchronous:wallpaper-fav "Favourite removed" "$name" 2>/dev/null
+else
+  skwd-helm favourite "$key" >/dev/null 2>&1
+  notify-send -t 1500 -h string:x-canonical-private-synchronous:wallpaper-fav "Favourited" "$name" 2>/dev/null
+fi

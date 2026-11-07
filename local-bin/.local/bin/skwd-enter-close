@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# Runs on every Enter press (the bind is non-consuming). Does nothing unless the skwd picker is open and idle.
+pgrep -x skwd-wall-sfw >/dev/null || exit 0
+st=$(skwd-helm ui state 2>/dev/null) || exit 0
+[ "$(jq -r '.settings.open // false' <<<"$st")" = "false" ] || exit 0
+[ "$(jq -r '.downloads.open // false' <<<"$st")" = "false" ] || exit 0
+[ "$(jq -r '.tag_editor.open // false' <<<"$st")" = "false" ] || exit 0
+[ -z "$(jq -r '.overlay // empty' <<<"$st")" ] || exit 0
+sel=$(jq -r '.selection // empty' <<<"$st"); name=${sel#*:}
+[ -n "$name" ] || exit 0
+sleep 0.5
+cur=$(skwd-helm current --json 2>/dev/null | jq -r '.outputs[0].path // empty')
+[ "$(basename "$cur")" = "$name" ] && skwd-helm ui close >/dev/null 2>&1
+exit 0

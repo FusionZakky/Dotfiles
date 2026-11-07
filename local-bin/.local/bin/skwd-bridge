@@ -1,0 +1,53 @@
+#!/usr/bin/env bash
+# skwd-bridge: forwards wallpapers applied in skwd-wall to the ii pipeline (switchwall.sh). Single instance.
+exec 9>"${XDG_RUNTIME_DIR:-/tmp}/skwd-bridge.lock"
+flock -n 9 || exit 0
+# Hyprland's exec_cmd can start us before WAYLAND_DISPLAY exists; find the Wayland socket ourselves
+# (switchwall.sh needs it for grim, otherwise the reveal transition is silently skipped).
+if [ -z "$WAYLAND_DISPLAY" ]; then
+  for s in "$XDG_RUNTIME_DIR"/wayland-[0-9]*; do
+    [ -S "$s" ] && { WAYLAND_DISPLAY=$(basename "$s"); break; }
+  done
+  export WAYLAND_DISPLAY
+fi
+QS="$HOME/.config/quickshell/ii"
+SW="$QS/scripts/colors/switchwall.sh"
+FIT="$QS/scripts/wallpaper-fit.sh"
+CFG="$HOME/.config/illogical-impulse/config.json"
+LOG="$HOME/.cache/skwd-bridge.log"
+log() { printf '%s %s\n' "$(date +%T)" "$*" >> "$LOG"; }
+[ "$(stat -c %s "$LOG" 2>/dev/null || echo 0)" -gt 200000 ] && : > "$LOG"
+
+mode() {
+  case "$(gsettings get org.gnome.desktop.interface color-scheme 2>/dev/null)" in
+    *prefer-light*) echo light ;;
+    *) echo dark ;;
+  esac
+}
+
+handle() {
+  local p="$1" cur
+  cur=$(jq -r '.background.wallpaperPath // ""' "$CFG" 2>/dev/null)
+  if [ "$p" = "$cur" ]; then log "skip (already current): $p"; return; fi
+  [ -f "$p" ] || { log "missing file: $p"; return; }
+  log "apply: $p"
+  [ -f "$FIT" ] && bash "$FIT" "$p" </dev/null 9>&-
+  flock /tmp/skwd-bridge-apply.lock bash "$SW" --mode "$(mode)" --image "$p" </dev/null 9>&- >>"$LOG" 2>&1
+  log "done"
+}
+
+while true; do
+  start=$(date +%s)
+  log "connecting to skwd-helm watch"
+  skwd-helm watch 9>&- 2>>"$LOG" | while IFS= read -r line; do
+    ev=$(jq -r '.event // empty' <<<"$line" 2>/dev/null) || continue
+    [ "$ev" = "skwd.wall.applied" ] || continue
+    if [ $(( $(date +%s) - start )) -lt 8 ]; then log "ignored (startup restore window)"; continue; fi
+    type=$(jq -r '.data.type // ""' <<<"$line")
+    path=$(jq -r '.data.path // ""' <<<"$line")
+    [ "$type" = "static" ] || { log "ignored type=$type"; continue; }
+    handle "$path"
+  done
+  log "watch ended, retrying in 3s"
+  sleep 3
+done

@@ -137,8 +137,8 @@ hl.bind("SUPER + L", hl.dsp.exec_cmd("loginctl lock-session"),
 hl.bind("SUPER + I", hl.dsp.global("quickshell:packageInstallerToggle"),
     { description = "Shell: Package installer" })
 
-hl.bind("SUPER + S", hl.dsp.exec_cmd(settingsApp),
-    { description = "App: Settings app" })
+hl.bind("SUPER + S", hl.dsp.exec_cmd(os.getenv("HOME") .. "/.local/bin/skwd-key s " .. settingsApp),
+    { description = "App: Settings app (skwd settings while skwd is open)" })
 hl.bind("SUPER + SHIFT + ALT + G", function()
     local w = hl.get_active_window()
     if w == nil then

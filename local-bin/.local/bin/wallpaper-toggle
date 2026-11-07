@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# SUPER+W: open skwd's picker, or close it if it is already open.
+if hyprctl layers 2>/dev/null | grep -qE 'namespace: skwd-wall(,|$)'; then
+  skwd-helm ui close >/dev/null 2>&1 || pkill -x skwd-wall-sfw
+else
+  setsid -f skwd-wall-sfw >/dev/null 2>&1
+fi

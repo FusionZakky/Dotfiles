@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# skwd-key s|b [original command...]: conditional shortcuts.
+# While skwd is open they drive skwd; otherwise they do what the key always did.
+k="$1"; shift
+if hyprctl layers 2>/dev/null | grep -qE 'namespace: skwd-wall(,|$)'; then
+  case "$k" in
+    s) skwd-helm ui open settings >/dev/null 2>&1 ;;
+    b) skwd-helm ui bar toggle >/dev/null 2>&1 ;;
+  esac
+else
+  case "$k" in
+    s) [ "$#" -gt 0 ] && exec env "$@" ;;
+    b) hyprctl dispatch 'hl.dsp.global("quickshell:sidebarLeftToggle")' >/dev/null 2>&1 ;;
+  esac
+fi
+exit 0

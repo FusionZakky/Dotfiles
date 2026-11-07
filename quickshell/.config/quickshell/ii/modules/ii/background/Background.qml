@@ -105,7 +105,7 @@ Variants {
         Process {
             id: getWallpaperSizeProc
             property string path: bgRoot.wallpaperPath
-            command: ["magick", "identify", "-format", "%w %h", path]
+            command: ["magick", "identify", "-ping", "-format", "%w %h", path + "[0]"]
             stdout: StdioCollector {
                 id: wallpaperSizeOutputCollector
                 onStreamFinished: {
@@ -134,6 +134,9 @@ Variants {
                 opacity: (status === Image.Ready && !bgRoot.wallpaperIsVideo) ? 1 : 0
                 cache: false
                 smooth: false
+                asynchronous: true
+                sourceSize.width: Math.ceil(bgRoot.screen.width * bgRoot.parallaxRation * (bgRoot.screen.devicePixelRatio || 1))
+                sourceSize.height: Math.ceil(bgRoot.screen.height * bgRoot.parallaxRation * (bgRoot.screen.devicePixelRatio || 1))
 
                 property int workspaceIndex: (bgRoot.monitor.activeWorkspace?.id ?? 1) - 1
                 property real middleFraction: 0.5

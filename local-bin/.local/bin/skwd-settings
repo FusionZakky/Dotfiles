@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# Open skwd's settings. Launches the picker first if it is not running.
+if ! skwd-helm ui state >/dev/null 2>&1; then
+  setsid -f skwd-wall-sfw >/dev/null 2>&1
+  for _ in $(seq 60); do skwd-helm ui state >/dev/null 2>&1 && break; sleep 0.02; done
+fi
+skwd-helm ui open settings >/dev/null 2>&1

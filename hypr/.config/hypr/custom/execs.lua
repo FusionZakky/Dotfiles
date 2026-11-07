@@ -8,3 +8,8 @@ hl.exec_cmd(os.getenv("HOME") .. "/.local/bin/early-wallpaper")
 -- Re-reads the real fold position at login and on config reloads, so tablet UI can never start out stale.
 hl.exec_cmd(os.getenv("HOME") .. "/.local/bin/tablet-mode init")
 -- <<< tablet mode init <<<
+
+-- >>> skwd bridge >>>
+-- Forwards wallpapers picked in skwd-wall to the ii colour pipeline (single instance).
+hl.exec_cmd(os.getenv("HOME") .. "/.local/bin/skwd-bridge")
+-- <<< skwd bridge <<<
