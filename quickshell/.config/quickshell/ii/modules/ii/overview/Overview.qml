@@ -74,6 +74,14 @@ Scope {
             anchors {
                 horizontalCenter: parent.horizontalCenter
                 top: parent.top
+                // slide-down on open: starts 22px up, 220ms ease-out (closing stays instant)
+                topMargin: GlobalStates.overviewOpen ? 0 : -22
+            }
+            Behavior on anchors.topMargin {
+                NumberAnimation {
+                    duration: 220
+                    easing.type: Easing.OutCubic
+                }
             }
             spacing: -8
 
