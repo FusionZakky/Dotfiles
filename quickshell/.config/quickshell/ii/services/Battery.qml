@@ -17,9 +17,23 @@ Singleton {
     readonly property bool allowAutomaticSuspend: Config.options.battery.automaticSuspend
     readonly property bool soundEnabled: Config.options.sounds.battery
 
-    property bool isLow: available && (percentage <= Config.options.battery.low / 100)
-    property bool isCritical: available && (percentage <= Config.options.battery.critical / 100)
-    property bool isSuspending: available && (percentage <= Config.options.battery.suspend / 100)
+    // Ignore implausible readings (UPower restarting reports 0% / Unknown for a moment)
+    readonly property bool readingSuspect: chargeState == UPowerDeviceState.Unknown || percentage <= 0
+    property bool readingSettled: false
+    onReadingSuspectChanged: {
+        readingSettled = false;
+        settleTimer.restart();
+    }
+    Timer {
+        id: settleTimer
+        interval: 5000
+        running: true
+        onTriggered: root.readingSettled = !root.readingSuspect
+    }
+
+    property bool isLow: available && readingSettled && (percentage <= Config.options.battery.low / 100)
+    property bool isCritical: available && readingSettled && (percentage <= Config.options.battery.critical / 100)
+    property bool isSuspending: available && readingSettled && (percentage <= Config.options.battery.suspend / 100)
     property bool isFull: available && (percentage >= Config.options.battery.full / 100)
 
     property bool isLowAndNotCharging: isLow && !isCharging
