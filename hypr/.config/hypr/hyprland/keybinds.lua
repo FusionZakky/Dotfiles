@@ -11,10 +11,24 @@ local qsIpcCall = "qs -c " .. qsConfig .. " ipc call"
 local qsIsAlive = qsIpcCall .. " TEST_ALIVE"
 
 --##! Quickshell & Shell Integration
-hl.bind("SUPER + SUPER_L", hl.dsp.global("quickshell:searchToggleRelease"), { description = "Shell: Toggle search" })
-hl.bind("SUPER + SUPER_R", hl.dsp.global("quickshell:searchToggleRelease"))
-hl.bind("SUPER + SUPER_L", hl.dsp.exec_cmd(qsIsAlive .. " || pkill fuzzel || fuzzel"))
-hl.bind("SUPER + SUPER_R", hl.dsp.exec_cmd(qsIsAlive .. " || pkill fuzzel || fuzzel"))
+-- Super tap: Hyprland 0.57 delivers the Super release even after a combo, so the tap is a release bind
+-- (Hyprland drops it when another key or button was pressed), plus a flag for the scroll wheel.
+-- Adapted from end-4/dots-hyprland PR #3732.
+local superTapPending = false
+local function startSuperTap() superTapPending = true end
+local function cancelSuperTap() superTapPending = false end
+local function toggleSearchOnSuperTap()
+    if not superTapPending then return end
+    hl.dispatch(hl.dsp.global("quickshell:searchToggleRelease"))
+    hl.exec_cmd(qsIsAlive .. " || pkill fuzzel || fuzzel")
+end
+hl.bind("SUPER + SUPER_L", startSuperTap)
+hl.bind("SUPER + SUPER_R", startSuperTap)
+hl.bind("SUPER + SUPER_L", toggleSearchOnSuperTap, { release = true, description = "Shell: Toggle search" })
+hl.bind("SUPER + SUPER_R", toggleSearchOnSuperTap, { release = true })
+for _, wheel in ipairs({ "mouse_up", "mouse_down", "mouse_left", "mouse_right" }) do
+    hl.bind("SUPER + " .. wheel, cancelSuperTap, { non_consuming = true, transparent = true })
+end
 hl.bind("SUPER_L", hl.dsp.global("quickshell:workspaceNumber"), { ignore_mods = true, transparent = true })
 hl.bind("SUPER_R", hl.dsp.global("quickshell:workspaceNumber"), { ignore_mods = true, transparent = true })
 
@@ -101,9 +115,9 @@ hl.bind("XF86AudioMicMute", hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_SOURCE@ tog
 hl.bind("SUPER + ALT + M", hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_SOURCE@ toggle"), { locked = true, description = "Media: Toggle mic" })
 
 --##! Window Management
-hl.bind("SUPER + mouse:272", function() hl.dispatch("movewindow") end, { mouse = true, description = "Window: Move" })
-hl.bind("SUPER + mouse:274", function() hl.dispatch("movewindow") end, { mouse = true })
-hl.bind("SUPER + mouse:273", function() hl.dispatch("resizewindow") end, { mouse = true, description = "Window: Resize" })
+hl.bind("SUPER + mouse:272", hl.dsp.window.drag(), { mouse = true, description = "Window: Move" })
+hl.bind("SUPER + mouse:274", hl.dsp.window.drag(), { mouse = true })
+hl.bind("SUPER + mouse:273", hl.dsp.window.resize(), { mouse = true, description = "Window: Resize" })
 
 for i = 1, 4 do
     local arrowkey = { "Left", "Right", "Up", "Down" }

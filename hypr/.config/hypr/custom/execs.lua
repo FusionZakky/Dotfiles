@@ -13,3 +13,8 @@ hl.exec_cmd(os.getenv("HOME") .. "/.local/bin/tablet-mode init")
 -- Forwards wallpapers picked in skwd-wall to the ii colour pipeline (single instance).
 hl.exec_cmd(os.getenv("HOME") .. "/.local/bin/skwd-bridge")
 -- <<< skwd bridge <<<
+
+-- >>> hyprglass autostart >>>
+-- hyprland.conf is not read by the Lua config, so HyprGlass is started from here (script is idempotent).
+hl.exec_cmd(os.getenv("HOME") .. "/.local/bin/hyprglass-start.sh")
+-- <<< hyprglass autostart <<<
