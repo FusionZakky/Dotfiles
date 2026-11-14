@@ -1,0 +1,148 @@
+diff --git a/src/frontend/browser/filter_rail/wallhaven.rs b/src/frontend/browser/filter_rail/wallhaven.rs
+index 03a4f92..c31315c 100644
+--- a/src/frontend/browser/filter_rail/wallhaven.rs
++++ b/src/frontend/browser/filter_rail/wallhaven.rs
+@@ -10,7 +10,6 @@ use super::rail::{Entry, HeadingAction, Section, choices};
+ const CONTENT_KEY: &str = "browser-group-content";
+ const ORDER_KEY: &str = "browser-group-order";
+ const TOP_RANGE_KEY: &str = "browser-group-top-range";
+-const SAFETY_KEY: &str = "browser-group-safety";
+ const COLOUR_KEY: &str = "browser-group-colour";
+ const RESOLUTION_KEY: &str = "browser-group-resolution";
+ const RATIO_KEY: &str = "browser-group-ratio";
+@@ -22,10 +21,8 @@ const ANY_KEY: &str = "browser-any";
+ const ALL_KEY: &str = "browser-all";
+ const CONTENT: [(&str, &str); 3] =
+     [("general", "browser-general"), ("anime", "browser-anime"), ("people", "browser-people")];
+-const PURITY: [(&str, &str); 3] =
+-    [("sfw", "browser-sfw"), ("sketchy", "browser-sketchy"), ("nsfw", "browser-nsfw")];
+-const COLOURS: usize = 13;
+-const COLOUR_COLUMNS: usize = 7;
++const COLOURS: usize = 29;
++const COLOUR_COLUMNS: usize = 6;
+ const NO_COLOUR: i64 = -1;
+ 
+ fn any_or(key: &str, label: &'static str) -> &'static str {
+@@ -91,12 +88,7 @@ pub(super) fn sections(browser: &Browser) -> Vec<Section> {
+             ));
+         }
+     }
+-    sections.push(toggles(
+-        SAFETY_KEY,
+-        &PURITY,
+-        &[wallhaven.sfw, wallhaven.sketchy, request.nsfw],
+-        BrowserMsg::TogglePurity,
+-    ));
++    // Local patch: no Safety group, Wallhaven searches are SFW only (see browser/model.rs).
+     if browsing {
+         let swatches = (0..COLOURS)
+             .map(|index| {
+diff --git a/src/frontend/browser/model.rs b/src/frontend/browser/model.rs
+index b4c5d32..3e5a58d 100644
+--- a/src/frontend/browser/model.rs
++++ b/src/frontend/browser/model.rs
+@@ -628,11 +628,8 @@ impl Browser {
+                     self.request.wallhaven.people,
+                 ],
+                 sorting: self.request.sorting.clone(),
+-                purity: [
+-                    self.request.wallhaven.sfw,
+-                    self.request.wallhaven.sketchy,
+-                    self.request.nsfw,
+-                ],
++                // Local patch: SFW only. Sketchy and NSFW are never requested.
++                purity: [true, false, false],
+                 top_range: self.request.wallhaven.top_range.clone(),
+                 atleast: if self.request.wallhaven.res_exact {
+                     String::new()
+@@ -653,7 +650,7 @@ impl Browser {
+                 },
+                 ratios: self.request.wallhaven.ratios.clone(),
+                 collection: self.request.wallhaven.collection.clone(),
+-                color_hue: u8::try_from(self.request.wallhaven.color).ok().filter(|hue| *hue < 13),
++                color_hue: u8::try_from(self.request.wallhaven.color).ok().filter(|hue| *hue < 29),
+                 page,
+             }),
+             Source::Steam => SearchRequest::Steam(SteamSearch {
+diff --git a/src/frontend/settings/tabs/source_defaults.rs b/src/frontend/settings/tabs/source_defaults.rs
+index ca76f96..fac0059 100644
+--- a/src/frontend/settings/tabs/source_defaults.rs
++++ b/src/frontend/settings/tabs/source_defaults.rs
+@@ -57,8 +57,6 @@ pub(super) fn wallhaven(builder: &mut Builder<'_>) {
+     }
+     for (key, label) in [
+         (defaults::DEFAULT_SFW, "browser-sfw"),
+-        (defaults::DEFAULT_SKETCHY, "browser-sketchy"),
+-        (defaults::DEFAULT_NSFW, "browser-nsfw"),
+     ] {
+         builder.toggle(tr(label), tr("settings-source-default-purity-desc"), key);
+     }
+@@ -101,11 +99,6 @@ pub(super) fn steam(builder: &mut Builder<'_>) {
+         defaults::DEFAULT_CATEGORY,
+         &STEAM_CATEGORIES.map(|key| (key, tr(steam_category_label_key(key)))),
+     );
+-    builder.toggle(
+-        tr("browser-nsfw"),
+-        tr("settings-source-default-purity-desc"),
+-        defaults::DEFAULT_NSFW,
+-    );
+ }
+ 
+ pub(super) fn apply_button(builder: &mut Builder<'_>, key: &str) {
+diff --git a/src/frontend/ui/color.rs b/src/frontend/ui/color.rs
+index 62989a3..2c94dc1 100644
+--- a/src/frontend/ui/color.rs
++++ b/src/frontend/ui/color.rs
+@@ -17,6 +17,33 @@ fn hsl(h: f32, s: f32, l: f32) -> Color {
+ }
+ 
+ pub fn swatch_color(index: usize, bright: bool) -> Color {
++    // Local patch: the extra Wallhaven palette colours (indices 13..=28), drawn as their real colours.
++    const WALLHAVEN_EXTRA: [[u8; 3]; 16] = [
++        [0x66, 0x00, 0x00],
++        [0x99, 0x00, 0x00],
++        [0xcc, 0x33, 0x33],
++        [0x66, 0x33, 0x00],
++        [0x99, 0x66, 0x33],
++        [0xcc, 0x66, 0x33],
++        [0xff, 0x99, 0x00],
++        [0xff, 0xcc, 0x33],
++        [0xff, 0xff, 0x00],
++        [0xcc, 0xcc, 0x33],
++        [0x66, 0x66, 0x00],
++        [0x77, 0xcc, 0x33],
++        [0x00, 0x00, 0x00],
++        [0x42, 0x41, 0x53],
++        [0xcc, 0xcc, 0xcc],
++        [0xff, 0xff, 0xff],
++    ];
++    if let Some([r, g, b]) = index.checked_sub(13).and_then(|i| WALLHAVEN_EXTRA.get(i)).copied() {
++        let lift = if bright { 1.0 } else { 0.85 };
++        return Color::from_rgb(
++            (f32::from(r) / 255.0 * lift).min(1.0),
++            (f32::from(g) / 255.0 * lift).min(1.0),
++            (f32::from(b) / 255.0 * lift).min(1.0),
++        );
++    }
+     if index == 12 {
+         if bright { hsl(0.0, 0.0, 0.6) } else { hsl(0.0, 0.0, 0.45) }
+     } else if bright {
+diff --git a/src/infrastructure/browser/protocol.rs b/src/infrastructure/browser/protocol.rs
+index df395a5..4afd49a 100644
+--- a/src/infrastructure/browser/protocol.rs
++++ b/src/infrastructure/browser/protocol.rs
+@@ -209,9 +209,12 @@ fn bool_bits(values: [bool; 3]) -> String {
+ }
+ 
+ fn wallhaven_color(hue: Option<u8>) -> &'static str {
+-    const COLORS: [&str; 13] = [
++    // Local patch: the full official Wallhaven palette. Indices 0..=12 are unchanged; 13..=28 are added.
++    const COLORS: [&str; 29] = [
+         "cc0000", "ff6600", "999900", "669900", "336600", "66cccc", "0099cc", "0066cc", "333399",
+-        "663399", "993399", "ea4c88", "999999",
++        "663399", "993399", "ea4c88", "999999", "660000", "990000", "cc3333", "663300", "996633",
++        "cc6633", "ff9900", "ffcc33", "ffff00", "cccc33", "666600", "77cc33", "000000", "424153",
++        "cccccc", "ffffff",
+     ];
+     hue.and_then(|index| COLORS.get(usize::from(index))).copied().unwrap_or("")
+ }
