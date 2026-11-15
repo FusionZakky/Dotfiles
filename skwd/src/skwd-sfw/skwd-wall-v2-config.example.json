@@ -1,0 +1,123 @@
+{
+  "components": {
+    "wallpaperSelector": {
+      "cornerTL": 16,
+      "displayMode": "sandy",
+      "enabled": true,
+      "lastAppliedKey": "",
+      "lastBrowsePosition": {
+        "anchor": "",
+        "camera": 17.0,
+        "layout": "",
+        "selection": ""
+      },
+      "sandyCenter": 440,
+      "sandyLod": 1,
+      "sandySkew": 30,
+      "sandySliceHeight": 175,
+      "sandySliceWidth": 80,
+      "sandySpacing": 0,
+      "sliceEdgeTilt": 25,
+      "sliceParallax": false,
+      "sliceShadows": true,
+      "sliceWobble": false,
+      "startPosition": "browsing"
+    }
+  },
+  "features": {
+    "steam": false,
+    "wallhaven": true
+  },
+  "filterBar": {
+    "defaultFolder": "*",
+    "show": {
+      "download": true,
+      "favourites": false,
+      "folder": false,
+      "orient": false,
+      "playlists": false,
+      "random": false,
+      "resolution": false,
+      "sort": {
+        "color": false,
+        "date": false,
+        "minimalist": false,
+        "pop": false,
+        "recent": false,
+        "res": false,
+        "richness": false
+      },
+      "tagcloud": false,
+      "theme": false,
+      "type": {
+        "all": false,
+        "static": false,
+        "video": false,
+        "we": false
+      }
+    },
+    "visualStyle": "match"
+  },
+  "general": {
+    "closeOnSelection": true,
+    "filterBarAlwaysVisible": true,
+    "hoverSelects": false,
+    "notifyOnWallpaperChange": false,
+    "randomRotate": false,
+    "uiScale": 1.25
+  },
+  "keys": {
+    "help": ""
+  },
+  "launch": {
+    "animation": "none"
+  },
+  "monitor": "",
+  "motion": {
+    "launchSpeed": "fast"
+  },
+  "sources": {
+    "bing": {
+      "enabled": true,
+      "market": "en-GB"
+    },
+    "pexels": {
+      "apiKey": "",
+      "enabled": true
+    },
+    "unsplash": {
+      "accessKey": "",
+      "enabled": true
+    },
+    "youtube": {
+      "enabled": true
+    }
+  },
+  "steam": {
+    "defaults": {
+      "nsfw": false
+    }
+  },
+  "theme": {
+    "authority": "skwd",
+    "engine": "skwd-iris",
+    "policy": "wallpaper",
+    "scheme": "rainbow",
+    "style": "vibrant"
+  },
+  "transition": {
+    "enabled": true,
+    "preview": true,
+    "shader": "iris"
+  },
+  "wallhaven": {
+    "defaults": {
+      "anime": false,
+      "general": true,
+      "nsfw": false,
+      "people": false,
+      "sfw": true,
+      "sketchy": false
+    }
+  }
+}
