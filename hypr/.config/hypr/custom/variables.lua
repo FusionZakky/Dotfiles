@@ -1,5 +1,5 @@
 -- Custom variables
 terminal = "foot"
-browser = "vivaldi-stable"
+browser = "zen-browser"
 fileManager = "dolphin"
 codeEditor = "code"

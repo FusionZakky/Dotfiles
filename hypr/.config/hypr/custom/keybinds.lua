@@ -9,7 +9,7 @@ hl.bind("CTRL+SUPER+ALT+Slash", hl.dsp.exec_cmd("xdg-open ~/.config/hypr/custom/
 --##! Apps
 hl.bind("SUPER + Return", hl.dsp.exec_cmd("foot"), 
     { description = "App: Terminal" })
-hl.bind("SUPER + SHIFT + Return", hl.dsp.exec_cmd("vivaldi-stable"), 
+hl.bind("SUPER + SHIFT + Return", hl.dsp.exec_cmd("zen-browser"), 
     { description = "App: Browser" })
 hl.bind("SUPER + SHIFT + C", hl.dsp.exec_cmd("code"), 
     { description = "App: VSCode" })
@@ -19,9 +19,9 @@ hl.bind("SUPER + SHIFT + S", hl.dsp.exec_cmd("spotify"),
     { description = "App: Spotify" })
 hl.bind("SUPER + SHIFT + ALT + S", hl.dsp.exec_cmd("slack"), 
     { description = "App: Slack" })
-hl.bind("SUPER + SHIFT + A", hl.dsp.exec_cmd("vivaldi-stable --new-tab https://claude.ai"), 
+hl.bind("SUPER + SHIFT + A", hl.dsp.exec_cmd("zen-browser --new-tab https://claude.ai"), 
     { description = "App: Claude" })
-hl.bind("SUPER + SHIFT + ALT + A", hl.dsp.exec_cmd("vivaldi-stable --new-tab https://copilot.microsoft.com"), 
+hl.bind("SUPER + SHIFT + ALT + A", hl.dsp.exec_cmd("zen-browser --new-tab https://copilot.microsoft.com"), 
     { description = "App: Copilot" })
 hl.bind("SUPER + E", hl.dsp.exec_cmd("dolphin"), 
     { description = "App: File manager" })
