@@ -31,6 +31,9 @@ if [ -f '/home/zakkaria/y/google-cloud-sdk/completion.bash.inc' ]; then . '/home
 if [[ $TERM != linux ]]; then
   export STARSHIP_CONFIG=~/.config/starship-bash.toml
   eval "$(starship init bash)"
+  # matugen-repaint: re-send the current palette each prompt so windows that missed a push self-heal
+  _matugen_repaint() { local s=$?; [[ -f ~/.local/state/quickshell/user/generated/terminal/sequences.txt ]] && cat ~/.local/state/quickshell/user/generated/terminal/sequences.txt; return $s; }
+  PROMPT_COMMAND+=(_matugen_repaint)
   [[ -f ~/.local/state/quickshell/user/generated/terminal/sequences.txt ]] && cat ~/.local/state/quickshell/user/generated/terminal/sequences.txt
 fi
 [[ ${BLE_VERSION-} ]] && ble-attach

@@ -10,6 +10,11 @@ if status is-interactive
     if test "$TERM" != "linux"
         set -gx STARSHIP_CONFIG $HOME/.config/starship.toml
         starship init fish | source
+        # matugen-repaint: re-send the current palette each prompt so windows that missed a push self-heal
+        function _matugen_repaint --on-event fish_prompt
+            test -f $HOME/.local/state/quickshell/user/generated/terminal/sequences.txt
+            and cat $HOME/.local/state/quickshell/user/generated/terminal/sequences.txt >/dev/tty 2>/dev/null
+        end
         enable_transience
     end
     
