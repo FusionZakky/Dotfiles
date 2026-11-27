@@ -17,6 +17,7 @@ Singleton {
     readonly property bool connected: active !== null
     property bool busy: false
     property bool restoredOnStartup: false
+    property bool restoreDone: false
     readonly property string materialSymbol: root.connected ? "vpn_lock" : "vpn_key_off"
     property string stateFilePath: ""
     property string lastUsedPath: ""
@@ -33,6 +34,7 @@ Singleton {
         getConnections.running = true;
     }
     function saveState(): void {
+        if (!root.restoreDone) return;
         stateFileView.setText(root.active ? root.active.uuid : "");
     }
     function rememberLastUsed(uuid: string): void {
@@ -73,16 +75,20 @@ Singleton {
         id: stateFileView
         path: root.stateFilePath
         onLoaded: {
+            if (!root.restoredOnStartup || root.restoreDone) return;
             const savedUuid = text().trim();
             if (savedUuid.length > 0) {
                 const match = root.connections.find(c => c.uuid === savedUuid);
                 if (match && !match.active) root.connectTo(match);
             }
+            root.restoreDone = true;
         }
         onLoadFailed: error => {
+            if (!root.restoredOnStartup) return;
             if (error == FileViewError.FileNotFound) {
                 // No saved state yet, nothing to restore
             }
+            root.restoreDone = true;
         }
     }
 
