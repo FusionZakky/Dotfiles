@@ -91,7 +91,7 @@
       "settleMs": 100,
       "timeoutMs": 8000
     },
-    "wallpaperPath": "/home/zakkaria/Pictures/Wallpapers/wallhaven-y8oqgl.png",
+    "wallpaperPath": "/home/zakkaria/Pictures/Wallpapers/wallhaven-8oll8y.jpg",
     "widgets": {
       "clock": {
         "cookie": {
@@ -324,7 +324,7 @@
       "enable": false,
       "name": ""
     },
-    "timeout": 7000
+    "timeout": 12000
   },
   "osd": {
     "timeout": 1000

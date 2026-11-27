@@ -26,6 +26,8 @@ lightcraft-bin
 localsend-bin
 pdfcraft-bin
 photocraft-bin
+skwd-deck
+skwd-lens-bin
 slack-desktop
 spotify
 upscayl-bin
@@ -33,4 +35,4 @@ vectorcraft-bin
 visual-studio-code-bin
 wordcraft-bin
 yay-bin
-yay-bin-debug
+zen-browser-bin
