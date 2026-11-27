@@ -238,23 +238,62 @@ Singleton {
 
     function attemptInvokeAction(id, notifIdentifier) {
         const item = root.list.find((notif) => notif.notificationId === id);
-        if (item?.appName === "Vivaldi" &&
+        const appName = (item?.appName ?? "").toLowerCase();
+
+        if ((appName.includes("vivaldi") || appName.includes("zen")) &&
             item?.summary === "Download Complete" &&
             notifIdentifier === "default") {
+
             const lines = (item.body ?? "").split("\n")
                 .map((line) => line.trim())
                 .filter((line) => line.length > 0);
             const filename = lines.length > 1 ? lines[lines.length - 1] : "";
+
             if (filename && filename !== "." && filename !== ".." &&
                 !filename.includes("/") && !filename.includes("\\")) {
+
+                const script = `
+file="$(xdg-user-dir DOWNLOAD)/$1"
+
+if [ ! -f "$file" ]; then
+    echo "Downloaded file not found: $file" >&2
+    exit 1
+fi
+
+if command -v zen-browser >/dev/null 2>&1 && zen-browser "$file"; then
+    exit 0
+fi
+
+mime="$(xdg-mime query filetype "$file" 2>/dev/null || true)"
+
+case "$mime" in
+    application/pdf)
+        if command -v pdfcraft >/dev/null 2>&1 && pdfcraft "$file"; then
+            exit 0
+        fi
+        ;;
+    application/vnd.openxmlformats-officedocument.wordprocessingml.document|application/vnd.openxmlformats-officedocument.wordprocessingml.template|application/vnd.openxmlformats-officedocument.wordprocessingml.document.macroEnabled.12|application/vnd.openxmlformats-officedocument.wordprocessingml.template.macroEnabled.12|application/msword|application/msword-template|application/vnd.oasis.opendocument.text|application/rtf|text/rtf|text/markdown|text/x-tex|text/html)
+        if command -v wordcraft >/dev/null 2>&1 && wordcraft "$file"; then
+            exit 0
+        fi
+        ;;
+esac
+
+if command -v xdg-open >/dev/null 2>&1; then
+    xdg-open "$file"
+else
+    exit 1
+fi
+`;
+
                 Quickshell.execDetached([
-                    "bash", "-c",
-                    'file="$(xdg-user-dir DOWNLOAD)/$1"; if [ -f "$file" ]; then exec /opt/vivaldi/vivaldi-bin "$file"; else echo "Downloaded file not found: $file" >&2; fi',
+                    "bash", "-c", script,
                     "quickshell-open-download", filename
                 ]);
             } else {
                 console.warn("[Notifications] Could not determine a safe download filename.");
             }
+
             root.discardNotification(id);
             return;
         }
@@ -265,9 +304,8 @@ Singleton {
         if (notifServerIndex !== -1) {
             const notifServerNotif = notifServer.trackedNotifications.values[notifServerIndex];
             const action = notifServerNotif.actions.find((action) => action.identifier === notifIdentifier);
-            // console.log("Action found: " + JSON.stringify(action));
             action.invoke()
-        } 
+        }
         else {
             console.log("Notification not found in server: " + id)
         }
