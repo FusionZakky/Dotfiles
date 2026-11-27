@@ -1,0 +1,48 @@
+{
+  "enabled": true,
+  "mode": "matugen",
+  "workspaces": {
+    "{2e2141ba-7f18-4ca1-8b55-1960addc0a46}": {
+      "accent": "primary",
+      "hueShift": 0,
+      "enabled": true,
+      "base": {
+        "accent": "primary",
+        "hueShift": 0
+      }
+    },
+    "{de8bc8e2-9d61-4ec6-8f34-761dc1a32c55}": {
+      "accent": "tertiary",
+      "hueShift": 0,
+      "enabled": true,
+      "base": {
+        "accent": "tertiary",
+        "hueShift": 0
+      }
+    },
+    "{de8463cb-fdd7-4c48-be87-0e25886acc53}": {
+      "accent": "primary",
+      "hueShift": -60,
+      "enabled": true,
+      "base": {
+        "accent": "primary",
+        "hueShift": -60
+      }
+    },
+    "{8f1fe285-f47b-4a5c-9992-7ba86840257c}": {
+      "accent": "primary",
+      "hueShift": 120,
+      "enabled": true,
+      "base": {
+        "accent": "primary",
+        "hueShift": 120
+      }
+    }
+  },
+  "darken": 0,
+  "roles": [
+    "surface_container_lowest",
+    "surface_container_low",
+    "surface_container_lowest"
+  ]
+}

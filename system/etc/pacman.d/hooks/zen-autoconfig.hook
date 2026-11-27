@@ -1,0 +1,10 @@
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Type = Package
+Target = zen-browser-bin
+
+[Action]
+Description = Restoring fx-autoconfig loader files for Zen
+When = PostTransaction
+Exec = /usr/bin/bash -c 'd=/home/zakkaria/.local/share/fx-autoconfig/program; [ -f "$d/config.js" ] && install -Dm644 "$d/config.js" /opt/zen-browser-bin/config.js && install -Dm644 "$d/defaults/pref/config-prefs.js" /opt/zen-browser-bin/defaults/pref/config-prefs.js && echo "fx-autoconfig restored for Zen" || echo "fx-autoconfig source not found, skipped"'

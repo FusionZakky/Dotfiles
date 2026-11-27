@@ -900,6 +900,45 @@ fi${fitCmd}${applyCmd}
     }
     function ensureGlassState() { root.glassRefresh(); root.glassLoadPalette() }
 
+    // ---------------- Zen tab: Matugen colours for Zen workspaces (backend: scripts/zen_matugen_ctl.py) ----------------
+    property bool zEnabled: false
+    property bool zAuto: false
+    property string zStatus: ""
+    property var zWorkspaces: []
+    property real zAmount: 0.35
+    property real zLift: 1.0
+    property bool zTintReset: false
+    property bool zDragging: false
+    property string zSig: ""
+    property var zQueue: []
+    readonly property string zenCtl: Quickshell.env("HOME") + "/.config/quickshell/ii/scripts/zen_matugen_ctl.py"
+
+    Timer { interval: 3000; repeat: true; running: root.currentTab === 4; onTriggered: root.zenRun(["state"]) }
+
+    Process {
+        id: zenProc
+        stdout: StdioCollector { onStreamFinished: root.zenOnReply(text) }
+        onExited: (exitCode, exitStatus) => Qt.callLater(root.zenNext)
+    }
+    function zenRun(args) { root.zQueue.push(args); root.zenNext() }
+    function zenNext() {
+        if (zenProc.running || root.zQueue.length === 0) return
+        zenProc.command = ["python3", root.zenCtl].concat(root.zQueue.shift())
+        zenProc.running = true
+    }
+    function zenOnReply(raw) {
+        let j = null
+        try { j = JSON.parse(raw.trim()) } catch (e) { root.zStatus = Translation.tr("Could not read the Zen state"); return }
+        if (j.error) { root.zStatus = j.error; return }
+        root.zEnabled = j.enabled === true
+        root.zAuto = j.auto === true
+        const sig = JSON.stringify(j.workspaces || [])
+        if (sig !== root.zSig) { root.zSig = sig; root.zWorkspaces = j.workspaces || [] }
+        if (j.tint && !root.zDragging) { root.zAmount = j.tint.amount; root.zLift = j.tint.lift; root.zTintReset = j.tint.canReset === true }
+        root.zStatus = j.message || ""
+    }
+    function ensureZenState() { root.zenRun(["state"]) }
+
     // ---------------- SDDM themes tab ----------------
     property bool sddmScanning: false
     property bool sddmScanned: false
@@ -1120,6 +1159,7 @@ fi
             RippleButton { buttonText: Translation.tr("Search"); toggled: root.currentTab === 1; onClicked: { root.currentTab = 1; root.ensureInitialBrowse() } }
             RippleButton { buttonText: Translation.tr("SDDM"); toggled: root.currentTab === 2; onClicked: { root.currentTab = 2; root.ensureSddmScan() } }
             RippleButton { buttonText: Translation.tr("Glass"); toggled: root.currentTab === 3; onClicked: { root.currentTab = 3; root.ensureGlassState() } }
+            RippleButton { buttonText: Translation.tr("Zen"); toggled: root.currentTab === 4; onClicked: { root.currentTab = 4; root.ensureZenState() } }
             Item { Layout.fillWidth: true }
             StyledText {
                 visible: !root.stateLoaded
@@ -1136,7 +1176,7 @@ fi
                     : root.providerDescription(root.searchProvider)
             }
             Item { Layout.fillWidth: true }
-            StyledText { id: statusText; visible: root.currentTab !== 2 && root.currentTab !== 3; color: Appearance.colors.colOnLayer1 }
+            StyledText { id: statusText; visible: root.currentTab !== 2 && root.currentTab !== 3 && root.currentTab !== 4; color: Appearance.colors.colOnLayer1 }
         }
 
         StackLayout {
@@ -2144,6 +2184,157 @@ fi
                         }
                         Item { Layout.fillHeight: true }
                     }
+                }
+            }
+            Item {
+                id: zenTab
+
+                ColumnLayout {
+                    anchors.top: parent.top
+                    anchors.left: parent.left
+                    width: Math.min(parent.width, 560)
+                    spacing: 10
+
+                    Rectangle {
+                        Layout.fillWidth: true
+                        implicitHeight: 42
+                        radius: Appearance.rounding.small
+                        color: root.zEnabled ? Appearance.colors.colLayer2 : Appearance.colors.colSecondaryContainer
+                        RowLayout {
+                            anchors.fill: parent
+                            anchors.leftMargin: 12
+                            anchors.rightMargin: 6
+                            StyledText {
+                                Layout.fillWidth: true
+                                elide: Text.ElideRight
+                                color: root.zEnabled ? Appearance.colors.colOnLayer2 : Appearance.colors.colOnSecondaryContainer
+                                text: root.zEnabled ? Translation.tr("Zen workspaces follow the wallpaper") : Translation.tr("Zen workspace colours are off")
+                            }
+                            RippleButton {
+                                buttonText: root.zEnabled ? Translation.tr("Turn off") : Translation.tr("Turn on")
+                                toggled: root.zEnabled
+                                onClicked: root.zenRun(["set-global", root.zEnabled ? "off" : "on"])
+                            }
+                        }
+                    }
+
+                    RowLayout {
+                        spacing: 8
+                        RippleButton { buttonText: Translation.tr("New spaces: auto"); toggled: root.zAuto; onClicked: root.zenRun(["set-auto", root.zAuto ? "off" : "on"]) }
+                        RippleButton { buttonText: Translation.tr("Refresh now"); onClicked: root.zenRun(["refresh"]) }
+                        RippleButton { buttonText: Translation.tr("Restore originals"); onClicked: root.zenRun(["restore"]) }
+                        RippleButton { buttonText: Translation.tr("Reset tweaks"); onClicked: root.zenRun(["reset-all"]) }
+                    }
+
+                    StyledText { text: Translation.tr("Tint shared with VS Code and Obsidian"); font.bold: true; color: Appearance.colors.colOnLayer2 }
+                    Repeater {
+                        model: [
+                            { prop: "zAmount", label: "Strength", from: 0, to: 1 },
+                            { prop: "zLift", label: "Lightness", from: 0.2, to: 4 }
+                        ]
+                        delegate: RowLayout {
+                            id: ztRow
+                            required property var modelData
+                            Layout.fillWidth: true
+                            spacing: 10
+                            StyledText { Layout.preferredWidth: 100; color: Appearance.colors.colOnLayer2; text: Translation.tr(ztRow.modelData.label) }
+                            StyledSlider {
+                                Layout.fillWidth: true
+                                configuration: StyledSlider.Configuration.XS
+                                stopIndicatorValues: []
+                                usePercentTooltip: false
+                                from: ztRow.modelData.from
+                                to: ztRow.modelData.to
+                                value: root[ztRow.modelData.prop]
+                                onMoved: root[ztRow.modelData.prop] = value
+                                onPressedChanged: {
+                                    root.zDragging = pressed
+                                    if (!pressed) root.zenRun(["set-tint", String(root.zAmount), String(root.zLift)])
+                                }
+                            }
+                            StyledText {
+                                Layout.preferredWidth: 52
+                                horizontalAlignment: Text.AlignRight
+                                color: Appearance.colors.colOnLayer2
+                                text: Number(root[ztRow.modelData.prop]).toFixed(2)
+                            }
+                        }
+                    }
+                    RowLayout {
+                        spacing: 8
+                        RippleButton { enabled: root.zTintReset; buttonText: Translation.tr("Reset tint"); onClicked: root.zenRun(["reset-tint"]) }
+                    }
+
+                    StyledText { text: Translation.tr("Workspaces"); font.bold: true; color: Appearance.colors.colOnLayer2 }
+
+                    Repeater {
+                        model: root.zWorkspaces
+                        delegate: Rectangle {
+                            required property var modelData
+                            Layout.fillWidth: true
+                            implicitHeight: 46
+                            radius: Appearance.rounding.small
+                            color: Appearance.colors.colLayer2
+                            RowLayout {
+                                anchors.fill: parent
+                                anchors.leftMargin: 12
+                                anchors.rightMargin: 6
+                                spacing: 6
+                                StyledText {
+                                    Layout.fillWidth: true
+                                    elide: Text.ElideRight
+                                    color: Appearance.colors.colOnLayer2
+                                    text: modelData.name
+                                }
+                                RippleButton {
+                                    buttonText: modelData.enabled ? Translation.tr("On") : Translation.tr("Off")
+                                    toggled: modelData.enabled
+                                    onClicked: root.zenRun(["toggle-ws", modelData.uuid, modelData.enabled ? "off" : "on"])
+                                }
+                                RippleButton {
+                                    enabled: modelData.enabled
+                                    buttonText: modelData.accent
+                                    onClicked: root.zenRun(["cycle-accent", modelData.uuid])
+                                }
+                                RippleButton {
+                                    enabled: modelData.enabled
+                                    buttonText: "-30"
+                                    onClicked: root.zenRun(["shift", modelData.uuid, "-30"])
+                                }
+                                StyledText {
+                                    color: Appearance.colors.colOnLayer2
+                                    text: modelData.hueShift + "\u00b0"
+                                }
+                                RippleButton {
+                                    enabled: modelData.enabled
+                                    buttonText: "+30"
+                                    onClicked: root.zenRun(["shift", modelData.uuid, "30"])
+                                }
+                                RippleButton {
+                                    enabled: modelData.canReset === true
+                                    buttonText: Translation.tr("Reset")
+                                    onClicked: root.zenRun(["reset-ws", modelData.uuid])
+                                }
+                            }
+                        }
+                    }
+
+                    StyledText {
+                        visible: root.zWorkspaces.length === 0
+                        Layout.fillWidth: true
+                        wrapMode: Text.Wrap
+                        color: Appearance.colors.colOnLayer2
+                        text: Translation.tr("No workspaces listed yet. Restart Zen once so the script can publish them.")
+                    }
+                    StyledText {
+                        Layout.fillWidth: true
+                        wrapMode: Text.Wrap
+                        font.pixelSize: Appearance.font.pixelSize.smaller
+                        color: Appearance.colors.colOnLayer2
+                        opacity: 0.8
+                        text: Translation.tr("Accent picks which palette colour sets a workspace hue and the shift rotates it. Each workspace keeps its own opacity and texture.")
+                    }
+                    StyledText { Layout.fillWidth: true; wrapMode: Text.Wrap; color: Appearance.colors.colOnLayer1; text: root.zStatus }
                 }
             }
         }
