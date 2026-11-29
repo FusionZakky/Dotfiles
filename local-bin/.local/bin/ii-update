@@ -28,13 +28,19 @@ fi
 ok "${mb} MB free"
 
 hdr "Recording what is about to change"
-[ -f "$LOG" ] && mv -f "$LOG" "$LOG.prev"
 {
   echo "# $(date -Is)  kernel: $(uname -r)"
   echo "## repo (old -> new)"; checkupdates 2>/dev/null
   echo "## aur (old -> new)";  yay -Qua 2>/dev/null
-} > "$LOG"
-ok "saved to $LOG ($(grep -vc '^#' "$LOG") lines)"
+} > "$LOG.new"
+if [ "$(grep -cvE '^(#|$)' "$LOG.new")" -gt 0 ]; then
+  [ -f "$LOG" ] && mv -f "$LOG" "$LOG.prev"
+  mv -f "$LOG.new" "$LOG"
+  ok "saved to $LOG ($(grep -cvE '^(#|$)' "$LOG") lines)"
+else
+  rm -f "$LOG.new"
+  ok "nothing pending - kept the saved list of the last real update ($LOG)"
+fi
 
 hdr "yay -Syu"
 yay -Syu
@@ -48,11 +54,12 @@ else
   warn "kernel was replaced - reboot soon (Wi-Fi/USB modules may fail to load until then)"
 fi
 
-pn=$(find /etc -name '*.pacnew' 2>/dev/null | wc -l)
-if [ "$pn" -eq 0 ]; then ok "no .pacnew files"; else warn "$pn .pacnew file(s) in /etc - review with: sudo pacdiff"; fi
+# mirrorlist.pacnew is the stock all-commented list and always differs from your own - never overwrite your list with it
+pnl=$(find /etc -name '*.pacnew' ! -name 'mirrorlist.pacnew' 2>/dev/null)
+if [ -z "$pnl" ]; then ok "no .pacnew files that need a look"; else warn "$(echo "$pnl" | wc -l) .pacnew file(s): $(echo "$pnl" | tr '\n' ' ')- review with: sudo pacdiff"; fi
 
 if command -v checkrebuild >/dev/null 2>&1; then
-  rb=$(checkrebuild 2>/dev/null)
+  rb=$(checkrebuild 2>/dev/null | awk '$NF != "zen-browser-bin"')   # Firefox-family bundles its own libs: always a false positive
   if [ -z "$rb" ]; then
     ok "no foreign/AUR package needs a rebuild"
   else
@@ -104,7 +111,7 @@ else
   warn "Hyprland not reachable from this terminal - skipped plugin/config checks"
 fi
 
-if pgrep -f quickshell >/dev/null 2>&1; then ok "Quickshell running"; else bad "Quickshell is not running"; fi
+if pgrep -x qs >/dev/null 2>&1 || pgrep -x quickshell >/dev/null 2>&1 || pgrep -f 'qs -c ii' >/dev/null 2>&1; then ok "Quickshell running"; else bad "Quickshell is not running"; fi
 
 for f in /sys/class/power_supply/*/charge_control_end_threshold; do
   [ -r "$f" ] || continue
