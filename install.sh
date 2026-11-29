@@ -34,4 +34,16 @@ done
 echo "Stowing: ${PACKAGES[*]}"
 stow -v -t "$HOME" "${PACKAGES[@]}"
 
+# systemd user units: stow only links them. Enable the update-safety units (skipped when there is no user session,
+# e.g. a TTY-less or chroot install; the manual command is printed instead).
+if systemctl --user show-environment >/dev/null 2>&1; then
+  systemctl --user daemon-reload
+  systemctl --user enable --now ii-update-check.timer ii-hyprglass-rebuild.path ii-skwd-rebuild.path \
+    || echo "could not enable the ii-* timer/path units (see: systemctl --user status ii-update-check.timer)"
+  systemctl --user enable ii-hyprglass-rebuild.service ii-skwd-rebuild.service || true
+  echo "Note: ii-hyprglass-rebuild needs ~/src/hyprglass and ii-skwd-rebuild needs ~/src/skwd-sfw-b29; without them they fail safely with a notification."
+else
+  echo "No systemd user session here - after logging in run: systemctl --user enable --now ii-update-check.timer ii-hyprglass-rebuild.path ii-skwd-rebuild.path"
+fi
+
 echo "Done. system/ (udev rules etc.) needs root and isn't stowed automatically — see README."
