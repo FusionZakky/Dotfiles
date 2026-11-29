@@ -1,0 +1,77 @@
+#!/usr/bin/env bash
+# ii-hyprglass-rebuild - rebuild the HyprGlass plugin against the installed Hyprland.
+# Started by ii-hyprglass-rebuild.path when the pacman hook drops the marker file, and once per login if one is left over.
+# The running compositor is never touched: the new .so replaces the old one by atomic rename and loads at the next login.
+set -u
+STATE="$HOME/.local/state/ii-update"
+MARK="$STATE/needs-hyprglass"
+SRC="$HOME/src/hyprglass"
+DIR="$HOME/.local/share/hyprglass-trial"
+DEST="$DIR/hyprglass.so"
+LOG="$STATE/hyprglass-rebuild.log"
+BLOG="$STATE/hyprglass-build.log"
+
+[ -e "$MARK" ] || exit 0
+mkdir -p "$STATE"
+exec 9>"$STATE/hyprglass-rebuild.lock"
+flock -n 9 || exit 0
+exec > >(tee -a "$LOG") 2>&1
+
+note() { notify-send -a "System updates" "$1" "$2" 2>/dev/null || true; }
+fail() { echo "FAILED: $*"; note "HyprGlass rebuild failed" "$* (log: $LOG)"; exit 1; }
+
+echo "=== $(date -Is) ==="
+HASH=$(Hyprland --version 2>/dev/null | grep -o 'commit [0-9a-f]\{40\}' | head -1 | cut -d' ' -f2)
+VER=$(pkg-config --modversion hyprland 2>/dev/null)
+[ -n "$HASH" ] && [ -n "$VER" ] || fail "could not read the installed Hyprland version/commit"
+echo "target: Hyprland $VER (${HASH:0:7})"
+
+cd "$SRC" 2>/dev/null || fail "source repo $SRC not found"
+want=$(printf '%s' "$VER" | cut -d. -f1,2)
+BR="hyprland-$want"
+git fetch --quiet origin "+refs/heads/$BR:refs/remotes/origin/$BR" 2>/dev/null || echo "could not fetch $BR (offline, or upstream has no such branch)"
+
+# HyprGlass keeps one branch per Hyprland series. Stay on that branch and only fast-forward along it:
+# never pull main - it targets a newer Hyprland and does not compile against this one.
+if [ "$(git rev-parse --abbrev-ref HEAD)" != "$BR" ]; then
+  if git show-ref --verify --quiet "refs/heads/$BR"; then
+    git switch --quiet "$BR" || fail "could not switch to $BR"
+  elif git show-ref --verify --quiet "refs/remotes/origin/$BR"; then
+    git switch --quiet -c "$BR" --no-track "refs/remotes/origin/$BR" || fail "could not switch to $BR"
+  else
+    fail "no HyprGlass branch $BR upstream yet - keeping the current plugin (it will not load on the new Hyprland until upstream catches up)"
+  fi
+fi
+PREV=$(git rev-parse HEAD)
+if git show-ref --verify --quiet "refs/remotes/origin/$BR"; then
+  git merge --ff-only --quiet "origin/$BR" || echo "branch update skipped (diverged?)"
+fi
+echo "source: $BR at $(git rev-parse --short HEAD)"
+
+jobs=$(( $(nproc) / 2 )); [ "$jobs" -lt 2 ] && jobs=2
+build() {
+  nice -n 15 make clean > "$BLOG" 2>&1
+  nice -n 15 make -j"$jobs" >> "$BLOG" 2>&1
+}
+echo "building with $jobs jobs (full log: $BLOG)"
+if ! build; then
+  tail -n 25 "$BLOG"
+  NEW=$(git rev-parse HEAD)
+  if [ "$NEW" != "$PREV" ] && [ -z "$(git status --porcelain --untracked-files=no)" ]; then
+    echo "build failed at ${NEW:0:7} - retrying at the commit that was checked out before the update (${PREV:0:7})"
+    git reset --hard --quiet "$PREV"
+    build || { tail -n 25 "$BLOG"; fail "build failed against Hyprland $VER (also at the previous commit)"; }
+  else
+    fail "build failed against Hyprland $VER"
+  fi
+fi
+[ -f hyprglass.so ] || fail "build finished but hyprglass.so is missing"
+grep -a -q "$HASH" hyprglass.so || fail "built plugin does not embed Hyprland commit ${HASH:0:7} - not installing it"
+if ldd hyprglass.so 2>/dev/null | grep -q 'not found'; then fail "built plugin has unresolved libraries"; fi
+
+mkdir -p "$DIR"
+[ -f "$DEST" ] && cp -f "$DEST" "$DEST.prev-build"
+install -m755 hyprglass.so "$DEST.new" && mv -f "$DEST.new" "$DEST" || fail "could not install the new plugin"
+rm -f "$MARK"
+echo "installed $DEST (previous build kept as hyprglass.so.prev-build)"
+note "HyprGlass rebuilt" "For Hyprland $VER - it loads at your next login."

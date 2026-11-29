@@ -1,0 +1,10 @@
+[Unit]
+Description=Check for pending package updates every 45 minutes
+
+[Timer]
+OnBootSec=3min
+OnUnitActiveSec=45min
+RandomizedDelaySec=2min
+
+[Install]
+WantedBy=timers.target

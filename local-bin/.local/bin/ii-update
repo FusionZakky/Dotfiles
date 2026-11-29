@@ -1,0 +1,120 @@
+#!/usr/bin/env bash
+# ii-update - guarded system update (used by the Super popup's Update button).
+# Free-space guard -> record what is about to change -> yay -Syu -> health checks.
+set -u
+STATE="$HOME/.local/state/ii-update"
+LOG="$STATE/last-update.log"
+mkdir -p "$STATE"
+exec 9>"$STATE/update.lock"
+flock -n 9 || { echo "Another ii-update is already running."; exit 1; }
+
+hdr()  { printf '\n\033[1;36m== %s ==\033[0m\n' "$*"; }
+ok()   { printf '  \033[32m✓\033[0m %s\n' "$*"; }
+warn() { printf '  \033[33m⚠\033[0m %s\n' "$*"; }
+bad()  { printf '  \033[31m✗\033[0m %s\n' "$*"; }
+free_mb() { df --output=avail -BM / | tail -1 | tr -dc '0-9'; }
+
+hdr "Free space on /"
+mb=$(free_mb)
+if [ "${mb:-0}" -lt 4000 ]; then
+  warn "only ${mb} MB free - trimming the package cache to the 2 newest versions per package"
+  sudo paccache -rk2
+  mb=$(free_mb)
+fi
+if [ "${mb:-0}" -lt 1500 ]; then
+  bad "still only ${mb} MB free - not updating (a full / mid-update can leave a half-installed system)"
+  exit 1
+fi
+ok "${mb} MB free"
+
+hdr "Recording what is about to change"
+[ -f "$LOG" ] && mv -f "$LOG" "$LOG.prev"
+{
+  echo "# $(date -Is)  kernel: $(uname -r)"
+  echo "## repo (old -> new)"; checkupdates 2>/dev/null
+  echo "## aur (old -> new)";  yay -Qua 2>/dev/null
+} > "$LOG"
+ok "saved to $LOG ($(grep -vc '^#' "$LOG") lines)"
+
+hdr "yay -Syu"
+yay -Syu
+rc=$?
+[ "$rc" -ne 0 ] && bad "yay exited with code $rc - the checks below still run"
+
+hdr "Post-update checks"
+if [ -d "/usr/lib/modules/$(uname -r)" ]; then
+  ok "running kernel's modules are still on disk"
+else
+  warn "kernel was replaced - reboot soon (Wi-Fi/USB modules may fail to load until then)"
+fi
+
+pn=$(find /etc -name '*.pacnew' 2>/dev/null | wc -l)
+if [ "$pn" -eq 0 ]; then ok "no .pacnew files"; else warn "$pn .pacnew file(s) in /etc - review with: sudo pacdiff"; fi
+
+if command -v checkrebuild >/dev/null 2>&1; then
+  rb=$(checkrebuild 2>/dev/null)
+  if [ -z "$rb" ]; then
+    ok "no foreign/AUR package needs a rebuild"
+  else
+    warn "needs rebuilding (a -bin package has to wait for upstream):"
+    echo "$rb" | sed 's/^/        /'
+  fi
+fi
+
+if [ -e "$STATE/needs-hyprglass" ]; then
+  printf '  … Hyprland or one of its libraries changed - HyprGlass is rebuilding in the background '
+  sleep 3
+  while [ "$(systemctl --user is-active ii-hyprglass-rebuild.service 2>/dev/null)" = activating ]; do printf '.'; sleep 3; done
+  echo
+  if [ -e "$STATE/needs-hyprglass" ]; then
+    bad "HyprGlass rebuild did not finish - the glass effect will not load next login. See: tail -30 $STATE/hyprglass-rebuild.log"
+  else
+    ok "HyprGlass rebuilt for the new Hyprland - active from your next login"
+  fi
+else
+  ok "HyprGlass: no rebuild pending"
+fi
+
+if [ -e "$STATE/needs-skwd-wall" ]; then
+  sleep 3
+  if [ "$(systemctl --user is-active ii-skwd-rebuild.service 2>/dev/null)" = activating ]; then
+    warn "skwd daemon was updated - the picker is rebuilding in the background (you get a notification when it is done)"
+  else
+    bad "skwd picker rebuild is pending but not running - see: tail -30 $STATE/skwd-rebuild.log"
+  fi
+else
+  built=$(cut -d' ' -f1 "$STATE/skwd-wall-built" 2>/dev/null)
+  want="v$(pacman -Q skwd-paper-bin 2>/dev/null | awk '{print $2}' | sed 's/-[0-9]*$//' | tr _ -)"
+  if [ -n "$built" ] && [ "$built" != "$want" ]; then
+    warn "skwd picker is built for $built but the daemon is $want - run: echo x > $STATE/needs-skwd-wall"
+  else
+    ok "skwd picker matches the daemon (${built:-unknown})"
+  fi
+fi
+
+if command -v hyprctl >/dev/null 2>&1 && hyprctl version >/dev/null 2>&1; then
+  if hyprctl plugin list 2>/dev/null | grep -qi hyprglass; then ok "HyprGlass loaded"; else bad "HyprGlass is not loaded"; fi
+  ce=$(hyprctl configerrors 2>&1)
+  if [ -z "$ce" ] || echo "$ce" | grep -qi 'no errors'; then
+    ok "Hyprland config: no errors"
+  else
+    warn "Hyprland config errors:"; echo "$ce" | sed 's/^/        /'
+  fi
+else
+  warn "Hyprland not reachable from this terminal - skipped plugin/config checks"
+fi
+
+if pgrep -f quickshell >/dev/null 2>&1; then ok "Quickshell running"; else bad "Quickshell is not running"; fi
+
+for f in /sys/class/power_supply/*/charge_control_end_threshold; do
+  [ -r "$f" ] || continue
+  v=$(cat "$f")
+  if [ "$v" = 80 ]; then ok "battery charge limit $v%"; else warn "battery charge limit reads $v% (expected 80)"; fi
+done
+
+fu=$( { systemctl --failed --no-legend; systemctl --user --failed --no-legend; } 2>/dev/null )
+if [ -z "$fu" ]; then ok "no failed systemd units"; else warn "failed units:"; echo "$fu" | sed 's/^/        /'; fi
+
+printf '\nUpdate manifest (old versions, for downgrades from the cache): %s\n' "$LOG"
+"$HOME/.local/bin/ii-update-check" >/dev/null 2>/dev/null || true
+exit "$rc"

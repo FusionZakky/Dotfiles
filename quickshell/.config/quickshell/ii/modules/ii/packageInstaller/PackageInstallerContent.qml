@@ -502,7 +502,7 @@ Rectangle {
             Quickshell.execDetached([
                 "foot", "-a", "pkg-installer-term"
             ].concat(content.terminalSizeArgs()).concat([
-                "-e", "bash", "-c", "yay -Syu; echo; read -p 'Press enter to close...'"
+                "-e", "bash", "-c", "~/.local/bin/ii-update; echo; read -p 'Press enter to close...'"
             ]))
             content.armedAction = null
             GlobalStates.packageInstallerOpen = false

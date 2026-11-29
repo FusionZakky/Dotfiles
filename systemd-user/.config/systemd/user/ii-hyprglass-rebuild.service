@@ -1,0 +1,13 @@
+[Unit]
+Description=Rebuild the HyprGlass plugin against the installed Hyprland
+ConditionPathExists=%h/.local/state/ii-update/needs-hyprglass
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/ii-hyprglass-rebuild
+Nice=15
+IOSchedulingClass=idle
+TimeoutStartSec=30min
+
+[Install]
+WantedBy=default.target

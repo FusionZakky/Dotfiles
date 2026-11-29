@@ -188,6 +188,62 @@ Item { // Bar content region
                 BatteryIndicator {}
             }
 
+            BarGroup { // Pending package updates: only shown when something needs updating
+                id: updateGroup
+                visible: UpdatePending.count > 0 && root.useShortenedForm < 2
+                Layout.alignment: Qt.AlignVCenter
+                padding: Config.options.bar.islands.padding
+
+                MouseArea { // hover target for the popup (clicks go to the button inside)
+                    id: updateHover
+                    implicitWidth: updateButton.implicitWidth
+                    implicitHeight: updateButton.implicitHeight
+                    hoverEnabled: !Config.options.bar.tooltips.clickToShow
+                    acceptedButtons: Qt.NoButton
+
+                    RippleButton {
+                        id: updateButton
+
+                        implicitWidth: updateRow.implicitWidth + 10 * 2
+                        implicitHeight: updateRow.implicitHeight + 5 * 2
+
+                        buttonRadius: Appearance.rounding.full
+                        colBackground: ColorUtils.transparentize(Appearance.colors.colLayer1Hover, 1)
+                        colBackgroundHover: Appearance.colors.colLayer1Hover
+                        colRipple: Appearance.colors.colLayer1Active
+
+                        onPressed: {
+                            // same terminal as the Super popup's Update button (pkg-installer-term, same size), running ii-update
+                            const w = Math.round((root.screen?.width ?? 1920) * 0.7 * 0.95);
+                            const h = Math.round((root.screen?.height ?? 1200) * 0.75 * 0.95);
+                            Quickshell.execDetached(["foot", "-a", "pkg-installer-term", "-w", w + "x" + h, "-e", "bash", "-c", "~/.local/bin/ii-update; echo; read -p 'Press enter to close...'"]);
+                        }
+
+                        RowLayout {
+                            id: updateRow
+                            anchors.centerIn: parent
+                            spacing: 4
+
+                            MaterialSymbol {
+                                text: "system_update_alt"
+                                iconSize: Appearance.font.pixelSize.larger
+                                color: Appearance.m3colors.m3primary
+                            }
+                            StyledText {
+                                text: UpdatePending.count
+                                font.pixelSize: Appearance.font.pixelSize.small
+                                color: Appearance.colors.colOnLayer0
+                                Layout.alignment: Qt.AlignVCenter
+                            }
+                        }
+                    }
+
+                    UpdatesPopup {
+                        hoverTarget: updateHover
+                    }
+                }
+            }
+
             BarGroup { // Status icons + system tray, merged into one island
                 id: rightIndicatorsGroup
                 Layout.alignment: Qt.AlignVCenter

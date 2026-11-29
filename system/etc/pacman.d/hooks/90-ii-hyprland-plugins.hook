@@ -1,0 +1,15 @@
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Type = Package
+Target = hyprland
+Target = hyprutils
+Target = hyprlang
+Target = hyprgraphics
+Target = hyprcursor
+Target = aquamarine
+
+[Action]
+Description = Marking HyprGlass for rebuild (Hyprland or one of its libraries changed)
+When = PostTransaction
+Exec = /usr/bin/runuser -u zakkaria -- /usr/bin/bash -c 'mkdir -p /home/zakkaria/.local/state/ii-update && date -Is > /home/zakkaria/.local/state/ii-update/needs-hyprglass'

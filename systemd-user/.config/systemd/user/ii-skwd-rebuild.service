@@ -1,0 +1,13 @@
+[Unit]
+Description=Rebuild the patched skwd-wall picker for the installed skwd daemon
+ConditionPathExists=%h/.local/state/ii-update/needs-skwd-wall
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/ii-skwd-rebuild
+Nice=19
+IOSchedulingClass=idle
+TimeoutStartSec=2h
+
+[Install]
+WantedBy=default.target

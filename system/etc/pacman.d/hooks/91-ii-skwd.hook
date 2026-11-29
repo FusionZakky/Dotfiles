@@ -1,0 +1,12 @@
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Type = Package
+Target = skwd-paper-bin
+Target = skwd-deck
+Target = skwd-lens-bin
+
+[Action]
+Description = Marking the skwd picker for rebuild (skwd daemon packages changed)
+When = PostTransaction
+Exec = /usr/bin/runuser -u zakkaria -- /usr/bin/bash -c 'mkdir -p /home/zakkaria/.local/state/ii-update && date -Is > /home/zakkaria/.local/state/ii-update/needs-skwd-wall'

@@ -1,0 +1,9 @@
+[Unit]
+Description=Watch for a pending HyprGlass rebuild
+
+[Path]
+PathChanged=%h/.local/state/ii-update/needs-hyprglass
+Unit=ii-hyprglass-rebuild.service
+
+[Install]
+WantedBy=paths.target

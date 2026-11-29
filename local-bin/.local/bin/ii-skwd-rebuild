@@ -1,0 +1,76 @@
+#!/usr/bin/env bash
+# ii-skwd-rebuild - rebuild the patched skwd-wall picker when the packaged skwd daemon moves to a new version.
+# Started by ii-skwd-rebuild.path when the pacman hook drops needs-skwd-wall (or by hand: echo force > that file,
+# which rebuilds the current patch branch without moving to a new tag).
+set -u
+STATE="$HOME/.local/state/ii-update"
+MARK="$STATE/needs-skwd-wall"
+STAMP="$STATE/skwd-wall-built"          # "<tag> <patch-branch>" the installed picker was built from
+WT="$HOME/src/skwd-sfw-b29/skwd-wall"   # persistent worktree: keeps cargo's target dir so rebuilds are incremental
+DEST="$HOME/.local/bin/skwd-wall-sfw"
+DOTP="$HOME/.dotfiles/skwd/src/skwd-sfw"
+LOG="$STATE/skwd-rebuild.log"
+BLOG="$STATE/skwd-build.log"
+
+[ -e "$MARK" ] || exit 0
+mkdir -p "$STATE"
+exec 9>"$STATE/skwd-rebuild.lock"
+flock -n 9 || exit 0
+exec > >(tee -a "$LOG") 2>&1
+
+note() { notify-send -a "System updates" "$1" "$2" 2>/dev/null || true; }
+fail() { echo "FAILED: $*"; note "skwd picker rebuild failed" "$* (log: $LOG)"; exit 1; }
+
+echo "=== $(date -Is) ==="
+PKGVER=$(pacman -Q skwd-paper-bin 2>/dev/null | awk '{print $2}' | sed 's/-[0-9]*$//')
+[ -n "$PKGVER" ] || fail "skwd-paper-bin is not installed"
+TAG="v$(printf '%s' "$PKGVER" | tr _ -)"
+read -r PREVTAG PREVBR < "$STAMP" || fail "no build stamp ($STAMP) - cannot tell which tag/branch the picker was built from"
+FORCE=0; grep -q force "$MARK" && FORCE=1
+if [ "$FORCE" = 0 ] && [ "$PREVTAG" = "$TAG" ]; then
+  echo "picker already built for $TAG - nothing to do"
+  rm -f "$MARK"; exit 0
+fi
+echo "daemon is $TAG, picker was built for $PREVTAG ($PREVBR)"
+
+cd "$WT" 2>/dev/null || fail "worktree $WT not found"
+[ -z "$(git status --porcelain --untracked-files=no)" ] || fail "worktree $WT has uncommitted changes - not touching it"
+git fetch --quiet --tags origin || echo "fetch failed (offline?)"
+
+if [ "$FORCE" = 1 ]; then
+  echo "forced rebuild of $PREVBR"
+  git checkout --quiet --detach "$PREVBR" || fail "could not check out $PREVBR"
+  NEWTAG=$PREVTAG; NEWBR=$PREVBR
+else
+  git rev-parse -q --verify "refs/tags/$TAG" >/dev/null || fail "upstream has no tag $TAG yet - it will retry at the next trigger or login"
+  git checkout --quiet --detach "$TAG" || fail "could not check out $TAG"
+  if ! git -c user.name=ii-update -c user.email=ii-update@localhost cherry-pick "$PREVTAG..$PREVBR" >/dev/null 2>&1; then
+    git cherry-pick --abort 2>/dev/null
+    git checkout --quiet "$PREVBR"
+    fail "your patches do not apply cleanly on $TAG - port them by hand (patch branch $PREVBR, worktree $WT)"
+  fi
+  NEWTAG=$TAG; NEWBR="sfw-patches-${TAG#v}"
+fi
+
+echo "building $NEWTAG (nice, 4 jobs) - full log: $BLOG"
+if ! nice -n 19 cargo build --release -j 4 > "$BLOG" 2>&1; then
+  tail -n 25 "$BLOG"
+  fail "cargo build failed for $NEWTAG"
+fi
+NEWBIN="$WT/target/release/skwd-wall"
+[ -x "$NEWBIN" ] || fail "build finished but $NEWBIN is missing"
+if ldd "$NEWBIN" 2>/dev/null | grep -q 'not found'; then fail "built picker has unresolved libraries"; fi
+if grep -a -q "${NEWTAG#v}" "$NEWBIN"; then echo "binary embeds ${NEWTAG#v}"; else echo "note: version string ${NEWTAG#v} not found in the binary (not fatal)"; fi
+
+[ -f "$DEST" ] && cp -f "$DEST" "$DEST.prev"
+install -m755 "$NEWBIN" "$DEST.new" && mv -f "$DEST.new" "$DEST" || fail "could not install the new picker"
+if [ "$FORCE" = 1 ]; then
+  git switch --quiet "$PREVBR"
+else
+  git switch --quiet -c "$NEWBR" || echo "(could not create branch $NEWBR)"
+  [ -d "$DOTP" ] && git diff "$NEWTAG..HEAD" > "$DOTP/skwd-sfw-colours-b${NEWTAG##*.}.patch" && echo "patch exported to $DOTP"
+fi
+printf '%s %s\n' "$NEWTAG" "$NEWBR" > "$STAMP"
+rm -f "$MARK"
+echo "installed $DEST for $NEWTAG (previous binary kept as skwd-wall-sfw.prev)"
+note "skwd picker rebuilt" "Patched skwd-wall rebuilt for $NEWTAG."

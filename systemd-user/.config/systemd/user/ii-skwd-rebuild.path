@@ -1,0 +1,9 @@
+[Unit]
+Description=Watch for a pending skwd picker rebuild
+
+[Path]
+PathChanged=%h/.local/state/ii-update/needs-skwd-wall
+Unit=ii-skwd-rebuild.service
+
+[Install]
+WantedBy=paths.target

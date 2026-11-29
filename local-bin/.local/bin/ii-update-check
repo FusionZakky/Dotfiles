@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# ii-update-check - counts pending updates for the bar pill.
+# Run by ii-update-check.timer and at the end of ii-update. Never touches the real pacman db.
+set -u
+Q="${XDG_STATE_HOME:-$HOME/.local/state}/quickshell"
+mkdir -p "$Q"
+repo=$(checkupdates 2>/dev/null); rc=$?
+case "$rc" in 0|2) ;; *) exit 0 ;; esac   # offline or db busy: keep the last known count
+aur=$(yay -Qua 2>/dev/null)
+list=$(printf '%s\n%s\n' "$repo" "$aur" | sed '/^$/d')
+if [ -z "$list" ]; then n=0; else n=$(printf '%s\n' "$list" | wc -l); fi
+printf '%s\n' "$list" > "$Q/updates_pending_list"
+printf '%s' "$n" > "$Q/updates_pending"
