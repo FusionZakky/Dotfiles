@@ -27,3 +27,10 @@ hl.window_rule({ match = { class = "^foot-dropdown$" }, move = {"(monitor_w*0.05
 hl.window_rule({ match = { class = "^foot-dropdown$" }, tag = "+hyprglass_enabled" })
 hl.window_rule({ match = { class = "^foot-dropdown$" }, tag = "+hyprglass_preset_dark_crimson" })
 -- <<< dropdown terminal <<<
+
+-- >>> installer terminal glass >>>
+-- Package installer popup (Install/Uninstall/Update) opens foot with app-id pkg-installer-term;
+-- float is already set in hyprland/rules.lua, this gives it the same glass look as the other foot windows
+hl.window_rule({ match = { class = "^pkg-installer-term$" }, tag = "+hyprglass_enabled" })
+hl.window_rule({ match = { class = "^pkg-installer-term$" }, tag = "+hyprglass_preset_dark_crimson" })
+-- <<< installer terminal glass <<<
