@@ -31,7 +31,17 @@ handle() {
   if [ "$p" = "$cur" ]; then log "skip (already current): $p"; return; fi
   [ -f "$p" ] || { log "missing file: $p"; return; }
   log "apply: $p"
+  # re-resolve the Wayland socket on every pick (the login-time lookup can run before the socket exists)
+  if [ -z "$WAYLAND_DISPLAY" ] || [ ! -S "${XDG_RUNTIME_DIR:-/run/user/$UID}/$WAYLAND_DISPLAY" ]; then
+    for s in "${XDG_RUNTIME_DIR:-/run/user/$UID}"/wayland-[0-9]*; do
+      [ -S "$s" ] && { export WAYLAND_DISPLAY=$(basename "$s"); break; }
+    done
+  fi
   [ -f "$FIT" ] && bash "$FIT" "$p" </dev/null 9>&-
+  # wait for the skwd picker to close so it is not in the reveal freeze frame
+  for _ in $(seq 60); do hyprctl layers 2>/dev/null | grep -qE "namespace: skwd-wall(,|$)" || break; sleep 0.025; done
+  sleep 0.3
+  log "picker closed, running switchwall"
   flock /tmp/skwd-bridge-apply.lock bash "$SW" --mode "$(mode)" --image "$p" </dev/null 9>&- >>"$LOG" 2>&1
   log "done"
 }
@@ -42,12 +52,11 @@ while true; do
   skwd-helm watch 9>&- 2>>"$LOG" | while IFS= read -r line; do
     ev=$(jq -r '.event // empty' <<<"$line" 2>/dev/null) || continue
     [ "$ev" = "skwd.wall.applied" ] || continue
-    if [ $(( $(date +%s) - start )) -lt 8 ]; then log "ignored (startup restore window)"; continue; fi
     type=$(jq -r '.data.type // ""' <<<"$line")
     path=$(jq -r '.data.path // ""' <<<"$line")
     [ "$type" = "static" ] || { log "ignored type=$type"; continue; }
     handle "$path"
   done
-  log "watch ended, retrying in 3s"
-  sleep 3
+  log "watch ended, retrying in 1s"
+  sleep 1
 done

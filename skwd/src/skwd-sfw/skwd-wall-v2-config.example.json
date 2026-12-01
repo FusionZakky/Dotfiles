@@ -106,7 +106,7 @@
     "style": "vibrant"
   },
   "transition": {
-    "enabled": true,
+    "enabled": false,
     "preview": true,
     "shader": "iris"
   },
