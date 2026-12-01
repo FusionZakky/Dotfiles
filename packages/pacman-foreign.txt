@@ -35,4 +35,5 @@ vectorcraft-bin
 visual-studio-code-bin
 wordcraft-bin
 yay-bin
+zapzap
 zen-browser-bin

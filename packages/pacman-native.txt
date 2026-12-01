@@ -48,6 +48,7 @@ plasma-browser-integration
 power-profiles-daemon
 python-pyqt5
 python-reportlab
+rebuild-detector
 remmina
 rofi
 sane
