@@ -18,6 +18,7 @@ gst-plugin-pipewire
 gum
 htop
 imv
+inotify-tools
 intel-media-driver
 intel-ucode
 iw
