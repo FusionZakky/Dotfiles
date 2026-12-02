@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# Watches ~/Downloads/LocalSend and raises a desktop notification for each finished file.
+DIR="$HOME/Downloads/LocalSend"
+mkdir -p "$DIR"
+ICON="localsend"
+
+inotifywait -m -q -e close_write -e moved_to --format '%f' "$DIR" | while IFS= read -r name; do
+  case "$name" in .*|*.part) continue ;; esac
+  path="$DIR/$name"
+  [ -f "$path" ] || continue
+
+  ext="${name##*.}"; ext="${ext,,}"
+  case "$ext" in
+    jpg|jpeg|png|gif|webp|bmp|heic|avif) kind="image" ;;
+    pdf)                                 kind="PDF" ;;
+    doc|docx|odt|rtf)                    kind="document" ;;
+    xls|xlsx|ods|csv)                    kind="spreadsheet" ;;
+    ppt|pptx|odp)                        kind="presentation" ;;
+    txt|md)                              kind="text file" ;;
+    mp4|mkv|webm|mov|avi)                kind="video" ;;
+    mp3|flac|ogg|wav|m4a|opus)           kind="audio file" ;;
+    zip|7z|rar|tar|gz|xz|zst)            kind="archive" ;;
+    *)                                   kind="file" ;;
+  esac
+
+  size="$(numfmt --to=iec --suffix=B "$(stat -c %s "$path")" 2>/dev/null)"
+  when="$(date '+%a %d %b, %H:%M')"
+
+  # LocalSend text messages arrive as uuid-named .txt files: show the message itself
+  if [[ "$name" =~ ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.txt$ ]]; then
+    preview="$(head -c 200 "$path" | tr '\n' ' ')"
+    notify-send -a "LocalSend" -i "$ICON" "Received text message" "$preview"$'\n'"$when"
+  else
+    notify-send -a "LocalSend" -i "$ICON" "Received $kind" "$name"$'\n'"$size · $when"
+  fi
+done

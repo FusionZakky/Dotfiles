@@ -1,0 +1,11 @@
+[Unit]
+Description=Notify when LocalSend receives a file
+After=localsendd.service
+
+[Service]
+ExecStart=%h/.local/bin/localsend-notify
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=default.target
