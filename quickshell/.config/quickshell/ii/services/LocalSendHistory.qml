@@ -5,55 +5,58 @@ import QtQuick
 
 Singleton {
 id: root
-property string historyPath: Quickshell.shellPath("~/.local/share/org.localsend.localsend_app/shared_preferences.json")
 property var entries: []
 property bool loadFailed: false
+property string lastJson: ""
 
-function refresh() { historyFile.reload() }
+function refresh() { if (!scanProc.running) scanProc.running = true }
 
 Component.onCompleted: refresh()
 
-FileView {
-    id: historyFile
-    path: root.historyPath
-    onLoaded: {
-        try {
-            const raw = JSON.parse(historyFile.text());
-            const rawHistory = raw["flutter.ls_receive_history"] ?? [];
-            const parsed = rawHistory.map(s => {
-                try { return JSON.parse(s); } catch (e) { return null; }
-            }).filter(e => e !== null);
-            parsed.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
-            root.entries = parsed;
-            root.loadFailed = false;
-        } catch (e) {
-            root.entries = [];
-            root.loadFailed = true;
+// localsendd writes received files straight into ~/Downloads/LocalSend, so list that folder
+readonly property string scanScript: `
+import json, os
+d = os.path.expanduser("~/Downloads/LocalSend")
+exts = (".jpg", ".jpeg", ".png", ".gif", ".webp", ".bmp")
+out = []
+try:
+    for n in os.listdir(d):
+        if n.startswith(".") or n.endswith(".part"):
+            continue
+        p = os.path.join(d, n)
+        if not os.path.isfile(p):
+            continue
+        st = os.stat(p)
+        out.append({"id": n, "fileName": n, "path": p, "fileSize": st.st_size,
+                    "fileType": "image" if n.lower().endswith(exts) else "file",
+                    "senderAlias": "Received", "timestamp": st.st_mtime * 1000})
+except OSError:
+    pass
+out.sort(key=lambda e: e["timestamp"], reverse=True)
+print(json.dumps(out[:60]))
+`
+
+Process {
+    id: scanProc
+    command: ["python3", "-c", root.scanScript]
+    stdout: StdioCollector {
+        onStreamFinished: {
+            // only swap the model when something changed, so open menus / images don't reset every tick
+            if (text === root.lastJson) return;
+            try {
+                root.entries = JSON.parse(text);
+                root.lastJson = text;
+                root.loadFailed = false;
+            } catch (e) {
+                root.entries = [];
+                root.loadFailed = true;
+            }
         }
-    }
-    onLoadFailed: error => {
-        root.entries = [];
-        root.loadFailed = true;
     }
 }
 
-function deleteEntry(id) {
-    Quickshell.execDetached(["bash", "-c", `python3 -c "
-import json, os
-p = os.path.expanduser('~/.local/share/org.localsend.localsend_app/shared_preferences.json')
-if os.path.exists(p):
-d = json.load(open(p, 'r', encoding='utf-8'))
-h = [json.loads(x) for x in d.get('flutter.ls_receive_history', [])]
-target = next((x for x in h if str(x.get('id')) == '${id}'), None)
-if target and 'file_name' in target:
-    # Try cleaning up the actual file from disk if path exists
-    pass
-h = [x for x in h if str(x.get('id')) != '${id}']
-d['flutter.ls_receive_history'] = [json.dumps(x, separators=(',', ':'), ensure_ascii=False) for x in h]
-json.dump(d, open(p, 'w', encoding='utf-8'), separators=(',', ':'), ensure_ascii=False)
-" && sleep 0.2`]);
-    refresh();
-}
+// TransfersTab already removes the file itself; the folder scan drops the entry on the next refresh
+function deleteEntry(id) { refresh(); }
 
 function copyContent(path, fileType) {
     if (fileType === "image") {
