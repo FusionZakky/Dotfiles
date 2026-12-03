@@ -19,6 +19,14 @@ import json, os
 d = os.path.expanduser("~/Downloads/LocalSend")
 exts = (".jpg", ".jpeg", ".png", ".gif", ".webp", ".bmp")
 out = []
+senders = {}
+try:
+    for line in open(os.path.expanduser("~/.local/share/localsend-notify/senders.tsv"), encoding="utf-8"):
+        k, _, v = line.rstrip().partition(chr(9))
+        if v:
+            senders[k] = v
+except OSError:
+    pass
 try:
     for n in os.listdir(d):
         if n.startswith(".") or n.endswith(".part"):
@@ -29,7 +37,7 @@ try:
         st = os.stat(p)
         out.append({"id": n, "fileName": n, "path": p, "fileSize": st.st_size,
                     "fileType": "image" if n.lower().endswith(exts) else "file",
-                    "senderAlias": "Received", "timestamp": st.st_mtime * 1000})
+                    "senderAlias": senders.get(n, "Received"), "timestamp": st.st_mtime * 1000})
 except OSError:
     pass
 out.sort(key=lambda e: e["timestamp"], reverse=True)

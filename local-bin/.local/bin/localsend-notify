@@ -3,6 +3,23 @@
 DIR="$HOME/Downloads/LocalSend"
 mkdir -p "$DIR"
 ICON="localsend"
+SENDERS="$HOME/.local/share/localsend-notify/senders.tsv"
+mkdir -p "$(dirname "$SENDERS")"
+
+# Ask localsendd who sent the most recent transfer (only counts if it finished after $1)
+lookup_peer() {
+  "$HOME/.local/bin/localsendctl" status --json 2>/dev/null | python3 -c '
+import json, sys
+t = float(sys.argv[1])
+try:
+    r = json.load(sys.stdin).get("result") or {}
+except Exception:
+    sys.exit(1)
+if r.get("kind") == "received" and (r.get("at") or 0) >= t - 1:
+    print(r.get("peer") or "")
+    sys.exit(0)
+sys.exit(1)' "$1"
+}
 
 inotifywait -m -q -e close_write -e moved_to --format '%f' "$DIR" | while IFS= read -r name; do
   case "$name" in .*|*.part) continue ;; esac
@@ -25,12 +42,27 @@ inotifywait -m -q -e close_write -e moved_to --format '%f' "$DIR" | while IFS= r
 
   size="$(numfmt --to=iec --suffix=B "$(stat -c %s "$path")" 2>/dev/null)"
   when="$(date '+%a %d %b, %H:%M')"
+  evt="$(date +%s)"
 
-  # LocalSend text messages arrive as uuid-named .txt files: show the message itself
-  if [[ "$name" =~ ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.txt$ ]]; then
-    preview="$(head -c 200 "$path" | tr '\n' ' ')"
-    notify-send -a "LocalSend" -i "$ICON" "Received text message" "$preview"$'\n'"$when"
-  else
-    notify-send -a "LocalSend" -i "$ICON" "Received $kind" "$name"$'\n'"$size · $when"
-  fi
+  (
+    peer=""
+    sleep 1
+    for _ in $(seq 1 30); do
+      peer="$(lookup_peer "$evt")" && break
+      peer=""
+      sleep 2
+    done
+    from=""
+    if [ -n "$peer" ]; then
+      from=" from $peer"
+      printf '%s\t%s\n' "$name" "$peer" >> "$SENDERS"
+    fi
+    # LocalSend text messages arrive as uuid-named .txt files: show the message itself
+    if [[ "$name" =~ ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.txt$ ]]; then
+      preview="$(head -c 200 "$path" | tr '\n' ' ')"
+      notify-send -a "LocalSend" -i "$ICON" "Received text message$from" "$preview"$'\n'"$when"
+    else
+      notify-send -a "LocalSend" -i "$ICON" "Received $kind$from" "$name"$'\n'"$size · $when"
+    fi
+  ) &
 done
