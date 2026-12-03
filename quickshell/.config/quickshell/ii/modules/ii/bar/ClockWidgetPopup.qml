@@ -3,6 +3,7 @@ import qs.modules.common.widgets
 import qs.services
 import QtQuick
 import QtQuick.Layouts
+import Quickshell
 
 StyledPopup {
     id: root
@@ -37,9 +38,20 @@ StyledPopup {
         anchors.centerIn: parent
         spacing: 4
 
+        SystemClock {
+            id: liveClock
+            precision: columnLayout.visible ? SystemClock.Seconds : SystemClock.Minutes
+        }
+
         StyledPopupHeaderRow {
             icon: "calendar_month"
             label: root.formattedDate
+        }
+
+        StyledPopupValueRow {
+            icon: "schedule"
+            label: Translation.tr("Time:")
+            value: Qt.locale().toString(liveClock.date, "hh:mm:ss")
         }
 
         StyledPopupValueRow {
