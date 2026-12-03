@@ -111,6 +111,33 @@ MouseArea { // Notification group area
             else 
                 dragManager.resetDrag();
         }
+
+        property real wheelSwipe: 0 // Accumulated two-finger swipe distance
+
+        onWheel: (wheel) => { // Two-finger touchpad swipe to dismiss
+            const dx = wheel.pixelDelta.x !== 0 ? wheel.pixelDelta.x : wheel.angleDelta.x / 2;
+            const dy = wheel.pixelDelta.y !== 0 ? wheel.pixelDelta.y : wheel.angleDelta.y / 2;
+            // Vertical scrolling still goes to the list
+            if (wheelSwipe === 0 && Math.abs(dx) <= Math.abs(dy)) { wheel.accepted = false; return; }
+            wheelSwipe += Math.abs(dx);
+            root.qmlParent.dragIndex = root.index ?? root.parent.children.indexOf(root);
+            root.qmlParent.dragDistance = wheelSwipe;
+            wheelEnd.restart();
+            wheel.accepted = true;
+        }
+
+        Timer { // Swipe ended when wheel events stop
+            id: wheelEnd
+            interval: 150
+            onTriggered: {
+                const swiped = dragManager.wheelSwipe;
+                dragManager.wheelSwipe = 0;
+                if (swiped > root.dragConfirmThreshold)
+                    root.destroyWithAnimation(false);
+                else
+                    root.qmlParent.resetDrag();
+            }
+        }
     }
 
     StyledRectangularShadow {
