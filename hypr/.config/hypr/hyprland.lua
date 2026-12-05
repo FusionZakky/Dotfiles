@@ -42,3 +42,9 @@ end
 
 -- Shell overrides --
 require("hyprland.shellOverrides.main")
+
+-- HyprMod managed settings
+require("hyprland-gui")
+
+-- ii settings Hyprland page
+require("hyprland-ii")

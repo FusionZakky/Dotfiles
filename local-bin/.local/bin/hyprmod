@@ -1,0 +1,90 @@
+#!/usr/bin/python
+# -*- coding: utf-8 -*-
+"""HyprMod launcher: same app, plus an ii-style CSS theme loaded only in this process.
+Set HYPRMOD_PLAIN=1 for the stock look."""
+import os
+import re
+import sys
+
+CSS_PATH = os.path.expanduser("~/.config/hyprmod/ii-theme.css")
+
+
+def install_theme():
+    import gi
+
+    gi.require_version("Gtk", "4.0")
+    gi.require_version("Gdk", "4.0")
+    gi.require_version("Adw", "1")
+    from gi.repository import Adw, Gdk, GLib, Gtk
+
+    Adw.init()
+    display = Gdk.Display.get_default()
+    if display is None:
+        return
+    provider = Gtk.CssProvider()
+    provider.load_from_path(CSS_PATH)
+    Gtk.StyleContext.add_provider_for_display(
+        display, provider, Gtk.STYLE_PROVIDER_PRIORITY_USER
+    )
+    try:
+        sys.path.insert(0, os.path.expanduser("~/.config/hyprmod"))
+        import ii_colors
+
+        ii_colors.install(display)
+    except Exception as exc:
+        print("hyprmod ii colours skipped: %s" % exc, file=sys.stderr)
+
+    def walk(widget):
+        yield widget
+        child = widget.get_first_child()
+        while child is not None:
+            yield from walk(child)
+            child = child.get_next_sibling()
+
+    def tag(split):
+        def retag(*_args):
+            content = split.get_content()
+            if content is not None:
+                content.add_css_class("hm-content")
+
+        retag()
+        split.connect("notify::content", retag)
+
+    state = {"tries": 0}
+
+    def find_split():
+        state["tries"] += 1
+        windows = Gtk.Window.get_toplevels()
+        for i in range(windows.get_n_items()):
+            for widget in walk(windows.get_item(i)):
+                if isinstance(widget, (Adw.NavigationSplitView, Adw.OverlaySplitView)):
+                    tag(widget)
+                    return False
+        if state["tries"] >= 50:
+            print("hyprmod theme: no split view found, content panel not styled", file=sys.stderr)
+            return False
+        return True
+
+    GLib.timeout_add(100, find_split)
+
+
+def run():
+    if len(sys.argv) <= 1 and os.environ.get("HYPRMOD_PLAIN") != "1" and os.path.exists(CSS_PATH):
+        try:
+            install_theme()
+        except Exception as exc:
+            print("hyprmod theme skipped: %s" % exc, file=sys.stderr)
+    if len(sys.argv) <= 1 and os.environ.get("HYPRMOD_PLAIN") != "1" and os.environ.get("HYPRMOD_NOQUICK") != "1":
+        try:
+            sys.path.insert(0, os.path.expanduser("~/.config/hyprmod"))
+            import quicktab
+            quicktab.install()
+        except Exception as exc:
+            print("hyprmod quick tab skipped: %s" % exc, file=sys.stderr)
+    from hyprmod.main import main as hyprmod_main
+
+    sys.argv[0] = re.sub(r"(-script\.pyw|\.exe)?$", "", sys.argv[0])
+    return hyprmod_main()
+
+
+sys.exit(run())

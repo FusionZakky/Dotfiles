@@ -1,0 +1,103 @@
+#!/usr/bin/env python3
+"""hyprii - read/set Hyprland options live and persist them in ~/.config/hypr/hyprland-ii.lua"""
+import fcntl, json, os, subprocess, sys
+
+DIR = os.path.expanduser("~/.config/hypr")
+STATE = os.path.join(DIR, "hyprland-ii.json")
+LUA = os.path.join(DIR, "hyprland-ii.lua")
+LOCK = os.path.join(DIR, ".hyprland-ii.lock")
+HEADER = "-- Managed by the ii settings Hyprland page (hyprii). Manual edits are overwritten.\n"
+
+OPTS = {
+    "general:gaps_in": "int",
+    "general:gaps_out": "int",
+    "general:border_size": "int",
+    "general:resize_on_border": "bool",
+    "decoration:rounding": "int",
+}
+
+
+def hyprctl(*args):
+    return subprocess.run(["hyprctl", *args], capture_output=True, text=True, timeout=5)
+
+
+def live(key, kind):
+    try:
+        d = json.loads(hyprctl("-j", "getoption", key).stdout)
+        if "int" in d:
+            n = float(d["int"])
+        elif "float" in d:
+            n = float(d["float"])
+        elif "custom" in d:
+            n = float(str(d["custom"]).split()[0])
+        else:
+            return None
+        return bool(n) if kind == "bool" else int(round(n))
+    except Exception:
+        return None
+
+
+def lua_val(v):
+    if isinstance(v, bool):
+        return "true" if v else "false"
+    return str(v)
+
+
+def load_state():
+    try:
+        with open(STATE) as f:
+            s = json.load(f)
+        return {k: v for k, v in s.items() if k in OPTS}
+    except Exception:
+        return {}
+
+
+def save_state(state):
+    sections = {}
+    for k in sorted(state):
+        sec, name = k.split(":")
+        sections.setdefault(sec, []).append(f"{name} = {lua_val(state[k])}")
+    lua = HEADER + "".join(
+        f"hl.config({{ {sec} = {{ {', '.join(items)} }} }})\n" for sec, items in sections.items()
+    )
+    for path, text in ((STATE, json.dumps(state, indent=2) + "\n"), (LUA, lua)):
+        with open(path + ".tmp", "w") as f:
+            f.write(text)
+        os.replace(path + ".tmp", path)
+
+
+def main():
+    cmd = sys.argv[1] if len(sys.argv) > 1 else "get"
+    if cmd == "get":
+        out = {}
+        for k, kind in OPTS.items():
+            v = live(k, kind)
+            if v is not None:
+                out[k] = v
+        print(json.dumps(out))
+    elif cmd == "set" and len(sys.argv) == 4:
+        key, raw = sys.argv[2], sys.argv[3]
+        if key not in OPTS:
+            sys.exit("unknown option: " + key)
+        if OPTS[key] == "bool":
+            v = raw.lower() in ("1", "true", "yes", "on")
+        else:
+            v = int(float(raw))
+        with open(LOCK, "w") as lk:
+            fcntl.flock(lk, fcntl.LOCK_EX)
+            state = load_state()
+            state[key] = v
+            save_state(state)
+        sec, name = key.split(":")
+        r = hyprctl("eval", f"hl.config({{ {sec} = {{ {name} = {lua_val(v)} }} }})")
+        sys.stdout.write(r.stdout + r.stderr)
+    elif cmd == "reset":
+        with open(LOCK, "w") as lk:
+            fcntl.flock(lk, fcntl.LOCK_EX)
+            save_state({})
+        hyprctl("reload")
+    else:
+        sys.exit("usage: hyprii get | set KEY VALUE | reset")
+
+
+main()

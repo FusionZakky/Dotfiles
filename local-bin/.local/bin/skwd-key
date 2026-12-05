@@ -1,16 +1,67 @@
+
 #!/usr/bin/env bash
-# skwd-key s|b [original command...]: conditional shortcuts.
-# While skwd is open they drive skwd; otherwise they do what the key always did.
-k="$1"; shift
+
+k="$1"
+shift
+
+# Preserve the wallpaper picker's special behaviour.
 if hyprctl layers 2>/dev/null | grep -qE 'namespace: skwd-wall(,|$)'; then
-  case "$k" in
-    s) skwd-helm ui open settings >/dev/null 2>&1 ;;
-    b) skwd-helm ui bar toggle >/dev/null 2>&1 ;;
-  esac
-else
-  case "$k" in
-    s) [ "$#" -gt 0 ] && exec env "$@" ;;
-    b) hyprctl dispatch 'hl.dsp.global("quickshell:sidebarLeftToggle")' >/dev/null 2>&1 ;;
-  esac
+    case "$k" in
+        s) skwd-helm ui open settings >/dev/null 2>&1 ;;
+        b) skwd-helm ui bar toggle >/dev/null 2>&1 ;;
+    esac
+    exit 0
 fi
+
+launch_settings() {
+    env "$@" >/dev/null 2>&1 &
+}
+
+close_window() {
+    # Close every window of this class, matched by address from hyprctl clients,
+    # so nothing else can ever be closed by mistake.
+    local class="$1" addr
+    for addr in $(jq -r --arg c "$class" '.[] | select(.class == $c) | .address' <<< "$clients"); do
+        hyprctl dispatch "hl.dsp.window.close({ window = \"address:$addr\" })" >/dev/null 2>&1
+        sleep 0.3
+        if hyprctl clients -j | jq -e --arg a "$addr" 'any(.[]; .address == $a)' >/dev/null; then
+            # fallback: pass the window object itself (matches by address, touches nothing else)
+            hyprctl eval "for _, w in ipairs(hl.get_windows()) do if w.address == \"$addr\" then hl.dispatch(hl.dsp.window.close({ window = w })) end end" >/dev/null 2>&1
+        fi
+    done
+}
+
+case "$k" in
+    s)
+        # Retrieve the window list once.
+        clients=$(hyprctl clients -j)
+
+        read -r qs_open hm_open < <(
+            jq -r '[
+                any(.[]; .class == "org.quickshell" and .title == "illogical-impulse Settings"),
+                any(.[]; .class == "io.github.bluemancz.hyprmod")
+            ] | @tsv' <<< "$clients"
+        )
+
+        if [[ "$hm_open" == "true" ]]; then
+            # HyprMod -> Quickshell Settings.
+            close_window "io.github.bluemancz.hyprmod"
+            [[ "$qs_open" == "true" ]] || launch_settings "$@"
+
+        elif [[ "$qs_open" == "true" ]]; then
+            # Quickshell Settings -> HyprMod.
+            close_window "org.quickshell"
+            "$HOME/.local/bin/hyprmod" >/dev/null 2>&1 &
+
+        else
+            # Neither open -> Quickshell Settings.
+            launch_settings "$@"
+        fi
+        ;;
+
+    b)
+        hyprctl dispatch 'hl.dsp.global("quickshell:sidebarLeftToggle")' >/dev/null 2>&1
+        ;;
+esac
+
 exit 0

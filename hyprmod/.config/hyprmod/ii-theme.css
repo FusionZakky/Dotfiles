@@ -1,0 +1,187 @@
+@define-color hm_panel alpha(@window_fg_color, 0.039);
+@define-color hm_chip alpha(@accent_bg_color, 0.26);
+@define-color hm_chip_fg @window_fg_color;
+@define-color hm_layer alpha(@window_fg_color, 0.06);
+@define-color hm_subtext alpha(@window_fg_color, 0.6);
+
+/* ii-style look for HyprMod: dark frame, lighter rounded content panel.
+   Loaded only by ~/.local/bin/hyprmod. Tune radius, margin and alpha here. */
+
+window {
+    font-family: "Google Sans Flex", sans-serif;
+}
+
+.hm-content {
+    background-color: @hm_panel;
+    border-radius: 20px;
+    margin: 4px 8px 8px 0;
+}
+
+.hm-content headerbar,
+.hm-content toolbarview,
+.hm-content scrolledwindow,
+.hm-content viewport,
+.hm-content preferencespage {
+    background: transparent;
+    box-shadow: none;
+}
+
+.hm-content list.boxed-list,
+.hm-content .card {
+    background-color: transparent;
+    box-shadow: none;
+    border-radius: 16px;
+}
+
+.hm-content list.boxed-list > row {
+    background: transparent;
+}
+
+/* ii appearance section (wallpaper, scheme, light/dark, bar) - sizes measured from the ii settings */
+.hm-wall {
+    border-radius: 14px;
+}
+
+.hm-heading {
+    font-size: 19px;
+    font-weight: 450;
+}
+
+.hm-caption {
+    font-size: 15px;
+    font-weight: 450;
+    opacity: 0.8;
+}
+
+.hm-text {
+    font-size: 15px;
+    font-weight: 450;
+}
+
+.hm-chip,
+.hm-tile,
+.hm-action {
+    background-image: none;
+    box-shadow: none;
+    border: none;
+    font-size: 15px;
+    font-weight: 450;
+}
+
+.hm-chip {
+    border-radius: 9999px;
+    padding: 0 13px;
+    min-height: 34px;
+    background-color: @hm_chip;
+    color: @hm_chip_fg;
+}
+
+.hm-tile {
+    border-radius: 16px;
+    padding: 12px 8px;
+    background-color: @hm_layer;
+    color: @window_fg_color;
+}
+
+.hm-tile label {
+    font-size: 12px;
+}
+
+.hm-action {
+    border-radius: 12px;
+    padding: 0 12px;
+    min-height: 36px;
+    background-color: @hm_layer;
+    color: @window_fg_color;
+}
+
+.hm-chip:hover {
+    background-color: alpha(@accent_bg_color, 0.34);
+}
+
+.hm-tile:hover,
+.hm-action:hover {
+    background-color: alpha(@window_fg_color, 0.1);
+}
+
+.hm-chip:checked,
+.hm-tile:checked {
+    background-color: @accent_bg_color;
+    color: @accent_fg_color;
+}
+
+/* ii appearance fixes: label weight and tile size */
+.hm-chip label,
+.hm-action label,
+.hm-tile label {
+    font-weight: 450;
+}
+
+.hm-tile {
+    padding: 0 8px;
+}
+
+/* ii typography: Google Sans Flex at ii's sizes, weights and text colours */
+.hm-heading {
+    font-size: 19px;
+    font-variation-settings: "wght" 550;
+    color: @hm_chip_fg;
+}
+
+.hm-caption {
+    font-size: 15px;
+    font-variation-settings: "wght" 450;
+    color: @hm_subtext;
+    opacity: 1;
+}
+
+.hm-text,
+.hm-chip label,
+.hm-action label,
+.hm-tile label {
+    font-variation-settings: "wght" 450;
+}
+
+.hm-text,
+.hm-action {
+    color: @hm_chip_fg;
+}
+
+.hm-content row .title {
+    font-size: 15px;
+    font-variation-settings: "wght" 450;
+    color: @hm_chip_fg;
+}
+
+.hm-content row .subtitle {
+    font-size: 12px;
+    font-variation-settings: "wght" 450;
+    color: @hm_subtext;
+}
+
+.hm-content preferencesgroup label.heading {
+    font-size: 19px;
+    font-variation-settings: "wght" 550;
+    color: @hm_chip_fg;
+}
+
+.navigation-sidebar row .title {
+    font-size: 15px;
+    font-variation-settings: "wght" 450;
+}
+
+/* ii chip padding fix: beat libadwaita's text-button padding */
+button.hm-chip {
+    padding: 0 13px;
+    min-width: 0;
+    min-height: 34px;
+}
+
+button.hm-action {
+    padding: 0 12px;
+    min-height: 36px;
+}
+
+button.hm-tile {
+    padding: 0 8px;
+}

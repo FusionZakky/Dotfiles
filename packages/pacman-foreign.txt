@@ -7,6 +7,7 @@ filmcraft-bin
 gridcraft-bin
 hashid
 hplip-plugin
+hyprmod
 illogical-impulse-audio
 illogical-impulse-backlight
 illogical-impulse-basic
